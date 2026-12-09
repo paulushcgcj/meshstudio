@@ -74,6 +74,9 @@
     letter-spacing: normal;
     text-transform: none;
     word-wrap: normal;
+    /* Ligature activation, verbatim from the source's Google Fonts stylesheet. Note this repo's
+     * headless verification browser performs no OpenType 'liga' substitution at all, so icon glyph
+     * rendering could NOT be confirmed here and still needs one look in a real browser. */
     -webkit-font-feature-settings: 'liga';
     -webkit-font-smoothing: antialiased;
     display: inline-block;
