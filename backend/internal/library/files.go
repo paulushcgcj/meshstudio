@@ -1,0 +1,310 @@
+package library
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image"
+	_ "image/jpeg" // header-only decode for jpg dimensions
+	_ "image/png"  // header-only decode for png dimensions
+	"io/fs"
+	"math"
+	"os"
+	"path"
+	"strings"
+)
+
+// ProjectFile is one file inside a project folder. ID is the project-relative
+// slash path (nested files exist in hand-organised projects), which is what
+// the asset endpoint's file parameter takes back.
+type ProjectFile struct {
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Kind          string  `json:"kind"`
+	Format        string  `json:"format"`
+	SizeBytes     int64   `json:"sizeBytes"`
+	SizeMB        float64 `json:"sizeMB"`
+	Renderable    bool    `json:"renderable"`
+	TriangleCount *int64  `json:"triangleCount,omitempty"`
+	BoundingBoxMm *Vec3   `json:"boundingBoxMm,omitempty"`
+	WidthPx       *int    `json:"widthPx,omitempty"`
+	HeightPx      *int    `json:"heightPx,omitempty"`
+}
+
+// FileEntry is the collected on-disk fact for one project file.
+type FileEntry struct {
+	ID     string
+	Name   string
+	Abs    string
+	Size   int64
+	Format string
+	Kind   string
+}
+
+// Walk budgets: a project listing is bounded so one pathological folder
+// (deep nesting or thousands of files) cannot turn a request into a crawl.
+const (
+	walkFileBudget = 2000
+	walkDirBudget  = 200
+)
+
+// collectFiles walks a project directory recursively within budget. Both
+// project layouts land here: downloaded projects keep payloads in files/ and
+// images/, hand-organised ones scatter models at top level or in variant
+// subdirectories. Hidden entries never surface; symlinks are skipped in
+// listings (their target's size is not the link's, and the asset endpoint
+// resolves them explicitly anyway).
+func (r *Repo) collectFiles(ctx context.Context, abs, relForID string, preloaded []os.DirEntry) ([]FileEntry, error) {
+	out := []FileEntry{}
+	dirs := 0
+	var walk func(dirAbs, dirRel string, entries []os.DirEntry) error
+	walk = func(dirAbs, dirRel string, entries []os.DirEntry) error {
+		for _, e := range entries {
+			if len(out) >= walkFileBudget || dirs >= walkDirBudget {
+				return nil
+			}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if isHidden(e.Name()) {
+				continue
+			}
+			childAbs := dirAbs + string(os.PathSeparator) + e.Name()
+			childRel := path.Join(dirRel, e.Name())
+			if e.IsDir() {
+				dirs++
+				sub, err := visibleEntries(childAbs)
+				if err != nil {
+					continue // unreadable subdirectory must not fail the listing
+				}
+				if err := walk(childAbs, childRel, sub); err != nil {
+					return err
+				}
+				continue
+			}
+			info, err := e.Info()
+			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			format := Format(e.Name())
+			out = append(out, FileEntry{
+				ID:     childRel,
+				Name:   e.Name(),
+				Abs:    childAbs,
+				Size:   info.Size(),
+				Format: format,
+				Kind:   Kind(format),
+			})
+		}
+		return nil
+	}
+	entries := preloaded
+	if entries == nil {
+		var err error
+		entries, err = visibleEntries(abs)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err := walk(abs, relForID, entries); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// kindFilter maps the contract's kind query parameter to the payload kinds.
+func kindFilter(query string) (string, error) {
+	switch query {
+	case "", "all":
+		return "", nil
+	case "3d":
+		return KindModel, nil
+	case "image":
+		return KindImage, nil
+	default:
+		return "", fmt.Errorf("kind must be one of 3d, image, all: %w", ErrInvalidQuery)
+	}
+}
+
+// Files lists a project's files with geometry facts for STLs and dimensions
+// for png/jpg images. Geometry is derived lazily per request, never cached
+// and never computed during a tree walk.
+func (r *Repo) Files(ctx context.Context, rel, kind string) ([]ProjectFile, error) {
+	want, err := kindFilter(kind)
+	if err != nil {
+		return nil, err
+	}
+	k, err := r.projectDir(ctx, rel)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := r.collectFiles(ctx, k.abs, "", k.entries)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ProjectFile, 0, len(entries))
+	for _, e := range entries {
+		if want != "" && e.Kind != want {
+			continue
+		}
+		pf := ProjectFile{
+			ID:         e.ID,
+			Name:       e.Name,
+			Kind:       e.Kind,
+			Format:     e.Format,
+			SizeBytes:  e.Size,
+			SizeMB:     round1MB(e.Size),
+			Renderable: e.Format == "stl",
+		}
+		if e.Format == "stl" {
+			geo, err := InspectSTL(ctx, e.Abs, e.Size)
+			if err != nil {
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return nil, ctxErr
+				}
+				// A file that became unreadable between listing and parsing
+				// loses its geometry, not the whole response.
+			} else {
+				pf.TriangleCount = geo.TriangleCount
+				pf.BoundingBoxMm = geo.BoundingBoxMm
+			}
+		}
+		if e.Format == "png" || e.Format == "jpg" {
+			if w, h, ok := imageDimensions(e.Abs); ok {
+				pf.WidthPx = &w
+				pf.HeightPx = &h
+			}
+		}
+		out = append(out, pf)
+	}
+	return out, nil
+}
+
+// imageDimensions reads only the image header (image.DecodeConfig), never the
+// pixels. webp would need a third-party decoder and reports no dimensions.
+func imageDimensions(abs string) (int, int, bool) {
+	f, err := os.Open(abs)
+	if err != nil {
+		return 0, 0, false
+	}
+	defer f.Close()
+	cfg, _, err := image.DecodeConfig(f)
+	if err != nil {
+		return 0, 0, false
+	}
+	return cfg.Width, cfg.Height, true
+}
+
+// Asset opens one regular file inside a project for streaming; the caller
+// closes it. The file path goes through the same containment resolution as
+// every other entry point, so "files/model.stl" works and "../x" or ".env"
+// cannot.
+func (r *Repo) Asset(ctx context.Context, rel, file string) (*os.File, fs.FileInfo, error) {
+	// Reject traversal components before path.Join can clean them away, so a
+	// traversal attempt is always ErrInvalidPath regardless of its target.
+	for _, p := range strings.Split(file, "/") {
+		if p == "." || p == ".." {
+			return nil, nil, fmt.Errorf("%w (%q)", ErrInvalidPath, file)
+		}
+	}
+	projAbs, err := r.resolve(ctx, rel)
+	if err != nil {
+		return nil, nil, err
+	}
+	fileAbs, err := r.resolve(ctx, path.Join(cleanRel(rel), file))
+	if err != nil {
+		return nil, nil, err
+	}
+	if !within(projAbs, fileAbs) {
+		return nil, nil, fmt.Errorf("%w: asset escapes its project", ErrInvalidPath)
+	}
+	st, err := os.Stat(fileAbs)
+	if err != nil {
+		return nil, nil, translateMissing(err, file)
+	}
+	if !st.Mode().IsRegular() {
+		return nil, nil, fmt.Errorf("%s: %w", file, ErrNotFile)
+	}
+	f, err := os.Open(fileAbs)
+	if err != nil {
+		return nil, nil, err
+	}
+	return f, st, nil
+}
+
+// maxDocBytes caps raw document reads; info.md/page.md are kilobytes in
+// practice and anything larger is not a document we should buffer.
+const maxDocBytes = 1 << 20
+
+// InfoDoc returns the raw bytes of a project's info.md or page.md (doc is
+// "info" or "page"). The two documents are kept strictly separate — page.md
+// is exposed only under its own name and never conflated with info.md.
+func (r *Repo) InfoDoc(ctx context.Context, rel, doc string) ([]byte, error) {
+	if doc != "info" && doc != "page" {
+		return nil, fmt.Errorf("doc must be info or page: %w", ErrInvalidQuery)
+	}
+	abs, err := r.resolve(ctx, rel)
+	if err != nil {
+		return nil, err
+	}
+	st, err := os.Stat(abs)
+	if err != nil {
+		return nil, translateMissing(err, rel)
+	}
+	if !st.IsDir() {
+		return nil, fmt.Errorf("%s: %w", rel, fs.ErrNotExist)
+	}
+	entries, err := visibleEntries(abs)
+	if err != nil {
+		return nil, err
+	}
+	name, ok := findEntry(entries, doc+".md")
+	if !ok {
+		return nil, fmt.Errorf("%s/%s.md: %w", rel, doc, ErrNoInfo)
+	}
+	f, err := os.Open(abs + string(os.PathSeparator) + name)
+	if err != nil {
+		return nil, translateMissing(err, name)
+	}
+	defer f.Close()
+	data := make([]byte, 0, 4096)
+	buf := make([]byte, 32<<10)
+	for int64(len(data)) < maxDocBytes {
+		n, readErr := f.Read(buf)
+		data = append(data, buf[:n]...)
+		if readErr != nil {
+			break
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// Assembly returns the project's assembly.json declaration verbatim (after a
+// JSON validity check). No project in the surveyed library declares one, so
+// the common answer is ErrNoAssembly → 404 assembly_not_found, and the client
+// falls back to deriving parts from Files.
+func (r *Repo) Assembly(ctx context.Context, rel string) ([]byte, error) {
+	abs, err := r.resolve(ctx, rel)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(abs + string(os.PathSeparator) + "assembly.json")
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("%s: %w", rel, ErrNoAssembly)
+		}
+		return nil, err
+	}
+	if !json.Valid(data) {
+		return nil, fmt.Errorf("%s: assembly.json is not valid JSON", rel)
+	}
+	return data, nil
+}
+
+func round1MB(sizeBytes int64) float64 {
+	return math.Round(float64(sizeBytes)/1e6*10) / 10
+}
