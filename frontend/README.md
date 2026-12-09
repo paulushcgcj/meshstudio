@@ -45,7 +45,7 @@ Design tokens and their rationale live in [`../DESIGN.md`](../DESIGN.md).
 
 ## Layout
 
-```
+```text
 src/
 ├── pages/          route files only (TanStack file-based routing)
 ├── features/       screen-scoped components and scene code

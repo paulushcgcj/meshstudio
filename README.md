@@ -1,21 +1,99 @@
 # Mesh Studio
 
-A 3D model library browser and inspection workspace. A Go service exposes a folder of STL and
-reference assets over HTTP; a React frontend renders them on a WebGL canvas with floating inspector
-panels.
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/paulushcgcj/meshstudio/HEAD/assets/readme/hero.svg"
+    width="100%"
+    alt="Mesh Studio: a dot-grid canvas holding a four-rail frame assembly with floating folder and
+         transform panels. Schematic of the interface, not a screenshot."
+  />
+</p>
 
-## Status
+<p align="center">
+  <strong>A browser workspace for a local library of 3D printing models.</strong><br>
+  Browse what you own, look at it, read where it came from, work out how the parts fit on the
+  plate.<br>
+  Everything stays on your machine.
+</p>
 
-| Part | State |
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-005BBF.svg" alt="MIT license"></a>
+</p>
+
+---
+
+## The problem
+
+A 3D model collection grows faster than it stays usable. Models get downloaded from MakerWorld,
+Printables and elsewhere and land in folders named after whatever the title happened to be. Within a
+year there are thousands of files across a hundred-odd projects, and simple questions stop being
+simple:
+
+| You want to know | Why it is hard |
 | --- | --- |
-| Frontend | Implemented. Four screens ported from the design mockups in [`stitch/`](stitch/). |
-| Backend | In progress. Contract specified; no Go service yet. |
-| Design system | Documented in [`DESIGN.md`](DESIGN.md). |
+| **What do I actually own?** | A file manager shows names, not contents. Knowing whether you already have a cable-chain mount means opening folder after folder. |
+| **What does this look like?** | A `.stl` filename says nothing about shape. The honest options are opening a slicer, opening a heavyweight CAD viewer, or trusting a thumbnail you saved months ago. |
+| **Where did this come from, and may I share it?** | Source page, author, license terms and print stats live on a website you visited once. If they were saved locally, they are YAML in a text file nobody opens. |
+| **Will it fit, and does it go together?** | Multi-part prints are the worst case. You want to know whether four rails and a corner set assemble on a 256 × 256 mm plate before committing an hour to printing. |
 
-The frontend currently runs against transcribed fixture data behind a repository interface, so it is
-fully usable before the backend lands.
+The tools that answer these are built for people *publishing* models, not for someone trying to find
+and use the ones already on their disk.
 
-## Frontend
+## What it does
+
+It puts the library in the browser and treats the models as the interface.
+
+**Browse by meaning, not by path.** A folder tree of categories and projects with the useful metadata
+already visible — file counts, total size, author, platform, last touched. Search across titles,
+authors and tags. Filter to categories only, or to one platform.
+
+**Look at the model.** Geometry renders in the viewport. Orbit it, zoom, switch to wireframe to see
+wall structure, rotate on any axis, and select several files at once to compare them or move them
+together.
+
+**Read the metadata without leaving the page.** The `info.md` that accompanies a downloaded project is
+shown two ways at once: frontmatter as structured fields, and the Markdown body rendered —
+description, stats table, print profiles, license terms, comments. A raw view is one toggle away, and
+the outline jumps between sections.
+
+**Plan the plate.** The assembly studio arranges a project's parts on a build plate with preset
+layouts — assembled, angled to print larger diagonally, or exploded to show how pieces relate. Align
+selections to edges and centres, drop them to the plate, snap movement to a grid, rotate the whole
+arrangement, and carry a contour-compensation value through to the slicer.
+
+## How the pieces fit
+
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/paulushcgcj/meshstudio/HEAD/assets/readme/architecture.svg"
+    width="100%"
+    alt="Data flow: the model library on disk is read by the Go service, which serves JSON and model
+         bytes. The frontend reaches that through one MeshRepository interface, answered today by
+         fixtures and later by an HTTP client. Four screens consume it."
+  />
+</p>
+
+The screens talk to a single repository interface, never to a data source. That is the whole design
+trick: the app ships and is fully usable before the backend exists, and connecting the real service is
+one changed export rather than a rewrite.
+
+## Where it stands
+
+| | State |
+| --- | --- |
+| **Frontend** | Built. All four screens exist and run today on sample data. |
+| **Backend** | In progress. Contract specified, Go service being built. |
+
+| Screen | Route | What it's for |
+| --- | --- | --- |
+| Project folders | `/folders` | Find the thing |
+| 3D viewer | `/viewer` | Look at it, inspect geometry and files |
+| Assembly studio | `/assembly` | Work out how parts fit on the plate |
+| Document view | `/info` | Read source, stats, license, print notes |
+
+## Running it
+
+Needs Node.js 22 or newer.
 
 ```bash
 cd frontend
@@ -23,50 +101,54 @@ npm install
 npm run dev
 ```
 
-| Route | Screen |
-| --- | --- |
-| `/folders` | Project folders directory |
-| `/viewer?project=<id>` | STL visualizer workspace |
-| `/assembly?project=<id>` | Multi-model assembly and alignment studio |
-| `/info?project=<id>` | `info.md` metadata and document view |
+Open <http://localhost:5173>. It lands on the folders screen with the sample project loaded — no
+backend, no configuration, nothing to download.
+
+To check the work rather than just run it:
 
 ```bash
-npm run test        # vitest, 118 tests
-npm run lint
-npm run build
+npm run lint        # eslint, zero warnings allowed
+npm run test        # 118 unit tests
+npm run build       # type-check and produce dist/
 ```
 
-See [`frontend/README.md`](frontend/README.md) for the stack, layout and data seam.
+### Pointing it at a real library
 
-## Backend
+Once the Go service lands, tell it where your collection lives and start it:
 
-`backend/` is not implemented yet. Its HTTP contract is specified in the plan set (see *Planning*),
-and the frontend reaches data through a single `MeshRepository` interface
-(`frontend/src/data/repository.ts`) so the service can be attached by changing one export.
+```bash
+MESHSTUDIO_MODEL_ROOT=/path/to/your/stl-library go run ./cmd/meshstudio-server
+```
 
-Planned configuration:
-
-| Variable | Default | Purpose |
+| Variable | Default | Meaning |
 | --- | --- | --- |
-| `MESHSTUDIO_MODEL_ROOT` | `/mnt/nas/STL` | Directory the service lists and serves |
-| `MESHSTUDIO_ADDR` | `:8080` | Listen address |
-| `MESHSTUDIO_EXCLUDE` | `mnemon,9-Downloads,to_ssd` | Top-level entries not treated as categories |
+| `MESHSTUDIO_MODEL_ROOT` | `/mnt/nas/STL` | The folder holding your library |
+| `MESHSTUDIO_ADDR` | `:8080` | Where the service listens |
+| `MESHSTUDIO_EXCLUDE` | `mnemon,9-Downloads,to_ssd` | Top-level folders to ignore |
 
-## Layout
+Then switch the frontend's one export in `frontend/src/data/repository.ts`.
 
+## Limits worth knowing
+
+- **STL renders; other formats are inventory only.** The viewport parses `.stl` bytes. `.3mf`, `.glb`
+  and `.obj` files are listed with their sizes and counts but cannot be displayed yet.
+- **Metadata depth depends on what you saved.** Projects keep their information only if an `info.md`
+  came with them; a folder without one still appears, just without source, author or license detail.
+- **It is a desktop-scale tool.** The layout assumes a wide viewport — fixed inspector rails over a
+  canvas. Narrow screens are not a designed target.
+- **The images on this page are schematics.** They show the intended interface, not captures, so they
+  will not drift out of date as silently as screenshots do.
+
+## Repository layout
+
+```text
+backend/      Go service over the model library
+frontend/     the workspace app
+stitch/       design mockups — the reference the UI is matched against
+assets/       README visuals
+DESIGN.md     the design system: colour, type, spacing, components, decisions
 ```
-backend/     Go model service (planned)
-frontend/    React 19 + Vite 8 app
-stitch/      Generated design mockups — the parity reference, not a build input
-DESIGN.md    Canonical design system: tokens, type scale, components, decisions
-```
-
-## Planning
-
-Design and planning documents live in a separate, non-published plans tree rather than in this
-repository, so links to them will not resolve for outside readers. `DESIGN.md` is the in-repo source
-of truth for the design system; the mockups under `stitch/` are the parity target for the UI.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Mesh Studio is licensed under the [MIT License](LICENSE).
