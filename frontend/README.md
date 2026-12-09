@@ -65,7 +65,7 @@ The Go backend in `../backend/` is not implemented yet. Every screen reads throu
 `src/data/fixtures.ts` (the mockups' own data, transcribed with `file:line` citations).
 
 To point the app at a real server, implement `MeshRepository` against the HTTP contract in
-[`../.opencode/plans/stitch-react-port/10-topics/backend-api-contract.md`](../.opencode/plans/stitch-react-port/10-topics/backend-api-contract.md)
+[backend-api-contract.md](~/Plans/paulushcgcj/meshstudio/stitch-react-port/10-topics/backend-api-contract.md)
 and change the single `repository` export. No component needs to change.
 
 ```ts
@@ -86,7 +86,7 @@ r128 UMD. Porting them forward means three traps that do not fail a build but do
    `dangerouslySetInnerHTML`. That is replaced with `react-markdown`, which escapes by default.
 
 Documented deviations from the source are listed in
-[`../.opencode/plans/stitch-react-port/02-decisions.md`](../.opencode/plans/stitch-react-port/02-decisions.md).
+[02-decisions.md](~/Plans/paulushcgcj/meshstudio/stitch-react-port/02-decisions.md).
 
 ## Not implemented
 

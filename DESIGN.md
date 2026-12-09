@@ -303,7 +303,7 @@ segmented mode switcher (`stl_…:252`, `project_…:380`, `metadata_…:460`), 
 (`project_…:538`, `metadata_…:344`), bottom hint bar (`stl_…:660`), empty state (`project_…:640`),
 filter row (`project_…:424`), axis-step button (`stl_…:522`), align-grid button (`multi_model_…:503`).
 Class clusters, states, a11y contracts and "Done when" checks per component:
-`.opencode/plans/stitch-react-port/90-evidence/design-parity-ledger.md`.
+`~/Plans/paulushcgcj/meshstudio/stitch-react-port/90-evidence/design-parity-ledger.md`.
 
 ## Voice & Content Strategy
 
