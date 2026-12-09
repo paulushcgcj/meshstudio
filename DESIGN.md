@@ -96,7 +96,7 @@ layer above it, floating white cards anchored to the viewport edges
 (`meshlab_canvas_design_system.md:8`). Four screens, all light-theme and desktop-fixed.
 
 | Screen | Source folder | Rails | Signature surface |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Folder / category browser | `stitch/project_folders_directory/` | left (`code.html:399`) | `grid-cols-3` card field (`:620`, `:634`) |
 | STL visualiser workspace | `stitch/stl_visualizer_workspace/` | left + right (`code.html:425`, `:494`) | live Three.js viewport (`:296`) |
 | Assembly & alignment studio | `stitch/multi_model_assembly_alignment_studio/` | left + right (`code.html:419`, `:471`) | build-plate grid + presets (`:435`) |
@@ -113,7 +113,7 @@ verbatim sets are in the front matter, each light value with its own `cfg:` line
 tokens are reachable in markup; 21 are not** — keep the role set exported, invent no UI for them.
 
 | Token (cfg) | Value | Uses | Contrast vs rendered surface |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `light-primary` (16) | `#005BBF` | 58 | 6.46:1 on `#FFFFFF` |
 | `light-on-primary` (17) | `#FFFFFF` | 16 | 6.46:1 on `#005BBF` |
 | `light-primary-container` (18) | `#1A73E8` | 5 (hover only) | **4.51:1** with `#FFFFFF` — AA by 0.01 |
@@ -155,7 +155,7 @@ Mono** = paths, vertex/triangle counts, mm dimensions, rotation angles — alway
 (`meshlab_canvas_design_system.md:93`).
 
 | Step | Family | Size / weight | Line-height | Tracking | cfg | Uses |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `display-lg` | Space Grotesk | 36px / 600 | 44px | -0.5px | 111 | **0 — unused** |
 | `display-lg-mobile` | Space Grotesk | 28px / 600 | 34px | -0.25px | 112 | 1 (`metadata_…:376`) |
 | `headline-md` | Space Grotesk | 20px / 600 | 28px | -0.2px | 113 | 1 (`metadata_…:377`) |
@@ -187,7 +187,7 @@ stitch-dot-grid` root (`stl_…:617`, `multi_model_…:344`), an `absolute inset
 `overflow-hidden` (`project_…:598`, `metadata_…:410`).
 
 | Zone | Position | Width | Cite |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Top bar | `fixed top-viewport-inset left-viewport-inset right-viewport-inset z-30`, `pointer-events-none` shell | auto | `stl_…:219` |
 | Left rail | `fixed top-20 left-viewport-inset bottom-viewport-inset z-20` | `w-72` = **288px** | `stl_…:425` |
 | Right rail | `fixed top-20 right-viewport-inset bottom-viewport-inset z-20` | `w-72` = **288px** | `stl_…:494` |
@@ -219,7 +219,7 @@ verbatim; below that the rails overlap content exactly as the source does. Inven
 Two named tiers, both arbitrary values in markup — no `--shadow-*` tokens exist:
 
 | Tier | Recipe | Where | Cite |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Panel** (ambient + crisp) | `0 8px 24px -4px rgba(25,28,35,0.08), 0 2px 6px -1px rgba(25,28,35,0.04)` | every floating card, 8 sites | `stl_…:430`, `:499` |
 | **Pill** (top chrome) | `0 4px 16px -2px rgba(25,28,35,0.08)` | brand, breadcrumb, segmented — 16 sites | `stl_…:221`, `:230` |
 
@@ -240,7 +240,7 @@ Radius scale (cfg `:85-92`; doc `:194-202`), concentric by design — panels and
 end, nested controls step down (`meshlab_canvas_design_system.md:192`).
 
 | Token | Value | cfg | Applied to |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `rounded-sm` | 6px | 86 | **unused in markup** |
 | `rounded` (DEFAULT) | **8px** | 87 | **31 sites**: buttons, file rows, filter rows, chips, code spans |
 | `rounded-md` | 12px | 88 | **8 sites**: icon tiles (`project_…:465`, `:484`, `:504`, `:525`), future-tool card (`stl_…:555`), markdown raw/quote/table (`metadata_…:373`, `:379`, `:380`) |
@@ -257,7 +257,7 @@ silently halves every radius. Full trap list: the parity ledger.
 Two named tokens (cfg `:124-135`; doc `:208-218`).
 
 | Token | Duration | Delay | Easing | cfg |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `state-change` | **100ms** | 0ms | `ease-out` | 125 / 129 / 133 |
 | `panel-transition` | **200ms** | 0ms | `cubic-bezier(0.2, 0, 0, 1)` | 126 / 130 / 134 |
 
@@ -281,7 +281,7 @@ Two named tokens (cfg `:124-135`; doc `:208-218`).
 attributes in the markup — the only surviving component evidence.
 
 | Component id | Type / variant | Element | Evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `breadcrumb-with-icon` | breadcrumb / with-icon | `nav > ol > li` | `stl_…:226`, `project_…:336`, `multi_model_…:355`, `metadata_…:418` |
 | `button-primary` | button / primary | `button` | `stl_…:532`, `multi_model_…:483` |
 | `button-icon` | button / icon | `button` | `stl_…:284`, `multi_model_…:409` |
@@ -312,7 +312,7 @@ source can be re-derived from this repository alone.
 Concise, technical, action-oriented (`meshlab_canvas_design_system.md:222`).
 
 | Rule | Evidence |
-|---|---|
+| --- | --- |
 | **Sentence case** for headers, tool labels, metadata keys | `Rotate model` `stl_…:507`; `Drag together` `:527`; `Future tools` `:549`; `Precision & fit` `multi_model_…:521`; `On this page` `metadata_…:475` |
 | **Explicit units** on every measurement | `mm` `multi_model_…:462`, `:534`; `°` for deg `stl_…:517`, `:522`; `MB` `stl_…:442`, `:458`; `tris` `stl_…:458`; `px` `stl_…:184` |
 | **`tabular-nums`** on all numeric output — 23 sites | `stl_…:437`, `:441-443`, `:469`, `:503`, `:517`; `project_…:411`, `:414-415`, `:468`, `:487`, `:533-535`, `:616`, `:630`; `multi_model_…:431`, `:462`, `:527`, `:534`; `metadata_…:383`, `:476` |
@@ -333,7 +333,7 @@ four; ship zero CDN font requests** — the app is bundled (Vite), a CDN blocks 
 local-first inspection tool, and a third-party request leaks project metadata.
 
 | Family | Required axes | Package | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Space Grotesk | wght **500, 600, 700** (600 used by every step) | `@fontsource-variable/space-grotesk` | installed `^5.3.1` |
 | Geist | wght **400, 500, 600** | `@fontsource-variable/geist` | installed `^5.3.1` |
 | Geist Mono | wght **400, 500** | `@fontsource-variable/geist-mono` | installed `^5.3.1` |
@@ -359,7 +359,7 @@ Shared `<style>` block is identical in 3 of 4 screens (md5 `9ff14a718cde3482d7af
 ends `:159`).
 
 | Helper | Definition | Cite |
-|---|---|---|
+| --- | --- | --- |
 | `.material-symbols-*` reset | 1em square, `line-height: 1 !important`, `overflow: hidden`, `vertical-align: middle` | `stl_…:144-154` |
 | `.stitch-dot-grid` | `background-image: radial-gradient(#C1C6D6 1.15px, transparent 1.15px)`; `background-size: 20px 20px` | `stl_…:155-158` |
 | `.panel-scroll` | 4px webkit scrollbar, transparent track, `#C1C6D6` thumb, `border-radius: 9999px` | `stl_…:159-161` |
@@ -394,7 +394,7 @@ CDN · animate decoration or attach `panel-transition` to invented behaviour.
 ## Known gaps
 
 | # | Gap | Evidence | Disposition |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `stitch/components/*.html` sticker sheets referenced but absent | doc `:226-234`; folder does not exist | **Provenance gap.** Inventory rebuilt from `data-component-*`; 9 doc-listed variants unverifiable. |
 | 2 | Dark palette defined, zero `dark:` usage | cfg `:50-83` vs 0 markup hits | **Deliberate light-only MVP.** Reserved tokens, no toggle. |
 | 3 | `panel-transition` (200ms) unused; specified easings never applied in markup | cfg `:126`, `:130`, `:134` (0 hits); cfg `:133-134` (0 `ease-*` hits) | Reserved token, not debt. Easing gap is **source drift** — port applies `ease-out` via `ease-state-change`. v4 **does** support `--transition-duration-*` / `--transition-delay-*` / `--ease-*` (verified by compiling with the project's tailwindcss 4.3.5; the published v4 namespace table omits the first two — see ledger §4.3). |
