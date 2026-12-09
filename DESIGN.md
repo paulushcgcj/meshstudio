@@ -302,8 +302,10 @@ segmented mode switcher (`stl_…:252`, `project_…:380`, `metadata_…:460`), 
 (`stl_…:437`, `:503`, `:528`), stat grid (`stl_…:439`, `project_…:413`, `:532`), tag chip
 (`project_…:538`, `metadata_…:344`), bottom hint bar (`stl_…:660`), empty state (`project_…:640`),
 filter row (`project_…:424`), axis-step button (`stl_…:522`), align-grid button (`multi_model_…:503`).
-Class clusters, states, a11y contracts and "Done when" checks per component:
-`~/Plans/paulushcgcj/meshstudio/stitch-react-port/90-evidence/design-parity-ledger.md`.
+Class clusters, states, a11y contracts and "Done when" checks per component are recorded in the
+maintainer-local parity ledger (not published here). The mockups under `stitch/` remain the
+authoritative parity target: every value in this document cites a `stitch/` file and line, so the
+source can be re-derived from this repository alone.
 
 ## Voice & Content Strategy
 

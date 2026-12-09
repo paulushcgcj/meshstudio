@@ -64,9 +64,10 @@ The Go backend in `../backend/` is not implemented yet. Every screen reads throu
 `src/data/repository.ts` → `MeshRepository`, which is currently answered by
 `src/data/fixtures.ts` (the mockups' own data, transcribed with `file:line` citations).
 
-To point the app at a real server, implement `MeshRepository` against the HTTP contract in
-[backend-api-contract.md](~/Plans/paulushcgcj/meshstudio/stitch-react-port/10-topics/backend-api-contract.md)
-and change the single `repository` export. No component needs to change.
+To point the app at a real server, implement `MeshRepository` against the documented HTTP
+contract (maintainer-local planning tree, not published in this repository; `README.md` at the
+root summarises it) and change the single `repository` export. No component needs to change.
+The shapes to match are the TypeScript types in `src/data/types.ts`.
 
 ```ts
 // src/data/repository.ts
@@ -85,8 +86,9 @@ r128 UMD. Porting them forward means three traps that do not fail a build but do
 3. **Markdown injection.** The metadata screen renders Markdown by writing HTML strings through
    `dangerouslySetInnerHTML`. That is replaced with `react-markdown`, which escapes by default.
 
-Documented deviations from the source are listed in
-[02-decisions.md](~/Plans/paulushcgcj/meshstudio/stitch-react-port/02-decisions.md).
+Every deliberate deviation from the mockups — inert controls given real behaviour, dead links turned
+into routes, the Markdown renderer replaced — is annotated at its call site with a `stitch/` citation,
+so the diff against the source is readable from the code itself.
 
 ## Not implemented
 
