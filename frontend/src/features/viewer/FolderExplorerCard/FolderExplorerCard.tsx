@@ -1,0 +1,181 @@
+import type { FC } from 'react'
+import { cx } from '../../../lib/cx'
+import { Chip } from '../../../components/ui/Chip'
+import { Icon } from '../../../components/ui/Icon'
+import { PanelRail } from '../../../components/ui/PanelRail'
+import { StatGrid } from '../../../components/ui/StatGrid'
+import type { ProjectFile, ProjectMeta } from '../../../data/types'
+import { toDisplayMB } from '../../../data/types'
+
+/**
+ * Left rail: folder metadata and the file list that drives scene visibility.
+ *
+ * Source: `FolderExplorerCard` (`stitch/stl_visualizer_workspace/code.html:423-491`). The header
+ * path, the four metadata stats, the `N files` chip, the two-line rows and the `Load info.md` footer
+ * are all reproduced; the row click handler keeps the source's image/model split (`:589-596`).
+ */
+export interface FolderExplorerCardProps {
+  readonly meta: ProjectMeta
+  readonly files: readonly ProjectFile[]
+  readonly selectedIds: ReadonlySet<string>
+  readonly activeImageId: string | null
+  readonly onSelectFile: (file: ProjectFile) => void
+  readonly onLoadInfoMdFile: (file: File) => void
+}
+
+/** Formats the two-line metric row the source shows per file kind. */
+function detailFor(file: ProjectFile): string {
+  if (file.kind === 'image') {
+    return `${file.widthPx ?? '?'} × ${file.heightPx ?? '?'} px · ${toDisplayMB(file.sizeBytes).toFixed(1)} MB`
+  }
+  if (file.kind === 'document') {
+    return `${file.format} · ${toDisplayMB(file.sizeBytes).toFixed(1)} MB`
+  }
+  const tris = file.triangleCount ?? 0
+  return `${tris.toLocaleString('en-US')} tris · ${toDisplayMB(file.sizeBytes).toFixed(1)} MB`
+}
+
+/** Floating project folder panel with a multi-select file list. */
+export const FolderExplorerCard: FC<FolderExplorerCardProps> = ({
+  meta,
+  files,
+  selectedIds,
+  activeImageId,
+  onSelectFile,
+  onLoadInfoMdFile,
+}) => {
+  const totalMB = files.reduce((sum, file) => sum + toDisplayMB(file.sizeBytes), 0)
+
+  return (
+    <PanelRail ariaLabel="Project folder explorer">
+      <div className="flex items-start justify-between gap-gutter-sm">
+        <div className="min-w-0">
+          <h1
+            data-design-text-token="title-md"
+            className="font-headline text-title-md text-light-on-surface"
+          >
+            {meta.title}
+          </h1>
+          <p
+            data-design-text-token="mono-xs"
+            className="font-mono text-mono-xs text-light-on-surface-variant mt-0.5 truncate"
+          >
+            {`/${meta.domain}/${meta.platform}/${meta.designId}`}
+          </p>
+        </div>
+        <Chip tone="neutral">{`${files.length} files`}</Chip>
+      </div>
+
+      <StatGrid
+        stats={[
+          { label: 'Author', value: meta.author },
+          { label: 'Updated', value: meta.updated },
+          { label: 'Total size', value: `${totalMB.toFixed(1)} MB` },
+          { label: 'Design ID', value: `#${meta.designId}` },
+        ]}
+      />
+
+      <div className="flex items-center justify-between pt-gutter-xs">
+        <span className="font-label text-label-md text-light-on-surface-variant">
+          Files in this folder
+        </span>
+        <span className="font-label text-label-sm text-light-on-surface-variant">
+          Multi-select 3D
+        </span>
+      </div>
+
+      <ul
+        id="project-file-list"
+        data-component-id="list-two-line"
+        data-component-type="list"
+        data-component-variant="two-line"
+        className="flex-1 overflow-y-auto panel-scroll flex flex-col gap-gutter-xs pr-0.5"
+      >
+        {files.map((file) => {
+          const isModel = file.kind === 'model'
+          const active = isModel ? selectedIds.has(file.id) && !activeImageId : activeImageId === file.id
+
+          return (
+            <li key={file.id}>
+              <button
+                type="button"
+                {...(isModel
+                  ? { role: 'checkbox' as const, 'aria-checked': selectedIds.has(file.id) }
+                  : { 'aria-pressed': Boolean(active) })}
+                onClick={() => onSelectFile(file)}
+                className={cx(
+                  'w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded text-left',
+                  'transition-colors duration-state-change border',
+                  active
+                    ? 'bg-light-surface-container-low border-light-primary'
+                    : 'bg-light-surface-container-lowest border-transparent hover:bg-light-surface-container-low',
+                )}
+              >
+                <span className="flex items-center gap-gutter-sm min-w-0">
+                  <Icon
+                    name={isModel ? 'view_in_ar' : file.kind === 'document' ? 'description' : 'image'}
+                    className={cx(
+                      'text-[18px]',
+                      active ? 'text-light-primary' : 'text-light-on-surface-variant',
+                    )}
+                  />
+                  <span className="flex flex-col min-w-0">
+                    <span
+                      data-design-text-token="label-lg"
+                      className="font-label text-label-lg text-light-on-surface truncate"
+                    >
+                      {file.name}
+                    </span>
+                    <span
+                      data-design-text-token="mono-xs"
+                      className="font-mono text-mono-xs text-light-on-surface-variant tabular-nums"
+                    >
+                      {detailFor(file)}
+                    </span>
+                  </span>
+                </span>
+                <Icon
+                  name={
+                    isModel
+                      ? selectedIds.has(file.id)
+                        ? 'check_box'
+                        : 'check_box_outline_blank'
+                      : active
+                        ? 'visibility'
+                        : 'open_in_new'
+                  }
+                  className={cx(
+                    'text-[18px]',
+                    active ? 'text-light-primary' : 'text-light-on-surface-variant',
+                  )}
+                />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+
+      <div className="pt-gutter-xs border-t border-light-outline-variant">
+        <label
+          data-component-id="button-with-icon"
+          data-component-type="button"
+          data-component-variant="with-icon"
+          className="cursor-pointer w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change"
+        >
+          <Icon name="upload_file" className="text-[16px] text-light-primary" />
+          <span data-design-text-token="label-md">Load info.md</span>
+          <input
+            type="file"
+            accept=".md,.txt"
+            className="hidden"
+            onChange={(event) => {
+              const picked = event.target.files?.[0]
+              if (picked) onLoadInfoMdFile(picked)
+              event.target.value = ''
+            }}
+          />
+        </label>
+      </div>
+    </PanelRail>
+  )
+}
