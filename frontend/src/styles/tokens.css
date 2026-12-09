@@ -1,0 +1,330 @@
+/*
+ * MeshStudio Canvas — design tokens (Tailwind CSS v4, CSS-first configuration).
+ *
+ * Source of truth: stitch/meshlab_canvas_design_system.md (colours, typography,
+ * spacing, rounded, motion YAML) cross-checked against the byte-identical
+ * `tailwind.config` block in all four screens' code.html (lines 6-140,
+ * md5 96f1fdd681e90f267d0421406d20958f).
+ *
+ * Every value below is transcribed verbatim from that v3 config: hex stays hex,
+ * px stays px, no oklch conversion, no rounding, no reordering, no invented
+ * tokens. The only intentional deviations are documented inline and are required
+ * to keep the *computed* value identical to what the Stitch markup produced
+ * under Tailwind v3.
+ */
+
+/* Cascade-layer order (theme, base, components, utilities) is established by
+ * this import. base.css is imported after tokens.css so its `@layer base` rules
+ * join that order instead of registering `base` ahead of `theme` — which would
+ * make the reduced-motion token overrides in base.css lose to the theme layer.
+ * All webfonts are bundled `@font-face` declarations (no third-party stylesheet),
+ * so no extra layer is needed to keep utilities above them. */
+@import 'tailwindcss';
+
+@theme {
+  /* Colours — v3 `theme.extend.colors`. Namespaced `light-*` keys are what the
+   * markup actually uses (`bg-light-surface-container-lowest`,
+   * `text-light-on-surface-variant`, `border-light-outline-variant`,
+   * `accent-light-primary`). */
+  --color-accent: #1A73E8;
+  --color-success: #137333;
+  --color-warning: #B06000;
+
+  --color-light-primary: #005BBF;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #1A73E8;
+  --color-light-on-primary-container: #FFFFFF;
+  --color-light-secondary: #475E8C;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #B2C9FE;
+  --color-light-on-secondary-container: #15305B;
+  --color-light-tertiary: #9E4300;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #FFDBCB;
+  --color-light-on-tertiary-container: #341100;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+  --color-light-background: #F9F9FF;
+  --color-light-on-background: #191C23;
+  --color-light-surface: #F9F9FF;
+  --color-light-surface-dim: #D8D9E3;
+  --color-light-surface-bright: #FFFFFF;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F2F3FD;
+  --color-light-surface-container: #ECEDF7;
+  --color-light-surface-container-high: #E6E8F2;
+  --color-light-surface-container-highest: #E0E2EC;
+  --color-light-on-surface: #191C23;
+  --color-light-surface-variant: #DEE2F2;
+  --color-light-on-surface-variant: #414754;
+  --color-light-outline: #727785;
+  --color-light-outline-variant: #C1C6D6;
+  --color-light-inverse-surface: #2D3038;
+  --color-light-inverse-on-surface: #EFF0FA;
+  --color-light-inverse-primary: #ADC7FF;
+
+  /* Border radius — THE PARITY-CRITICAL BLOCK.
+   *
+   * v3 `theme.extend.borderRadius` was: sm 6px, DEFAULT 8px, md 12px, lg 16px,
+   * xl 24px, full 9999px. Tailwind v4 removed the `DEFAULT` keyword, and its
+   * stock named scale (xs 2px / sm 4px / md 6px / lg 8px / xl 12px / 2xl 16px /
+   * 3xl 24px / 4xl 32px) sits one rung below the Stitch scale, so porting the v3
+   * keys by name alone would silently shrink every panel, file row and button
+   * (`rounded-md` 12px -> 6px, `rounded-lg` 16px -> 8px).
+   *
+   * How bare `rounded` actually resolves in tailwindcss@4.3.5 (verified against
+   * the installed dist and against compiled output, not assumed): bare `rounded`
+   * is a *deprecated* utility backed by the unsuffixed `--radius` key, which ships
+   * as `--radius: 0.25rem` inside the "Deprecated" `@theme default inline
+   * reference` block at the end of tailwindcss/theme.css. It does NOT read
+   * `--radius-sm`. Declaring only `--radius-sm: 8px` therefore leaves bare
+   * `rounded` at 4px — the exact silent shrink this migration has to avoid, and
+   * the markup uses bare `rounded` 32 times. Overriding the unsuffixed `--radius`
+   * key is what fixes it, and the `@layer utilities` shim below the theme block
+   * pins the wiring so the value survives even if a future Tailwind release drops
+   * the deprecated key resolution and falls back to its static 0.25rem literal.
+   *
+   * Resulting mapping — every utility keeps its Stitch computed value:
+   *
+   *   v3 key      v3 value   v4 variable      utility        computed
+   *   ----------  ---------  ---------------  -------------  ----------
+   *   DEFAULT     8px        --radius         rounded (bare) 8px
+   *   sm          6px        --radius-sm      rounded-sm     6px
+   *   md          12px       --radius-md      rounded-md     12px
+   *   lg          16px       --radius-lg      rounded-lg     16px
+   *   xl          24px       --radius-xl      rounded-xl     24px
+   *   full        9999px     --radius-full    rounded-full   9999px
+   *
+   * This is a 1:1 name mapping — no rung is shifted onto a different key, so the
+   * scale reads exactly like the design spec. The four radius utilities present
+   * in the markup and in the ported components (bare `rounded`, `rounded-md`,
+   * `rounded-lg`, `rounded-full`) all compute to their Stitch values; `rounded-sm`
+   * and `rounded-xl` are unused but declared so the scale is complete.
+   *
+   * `rounded-full` is theme-driven in v4 (`.rounded-full { border-radius:
+   * var(--radius-full) }`), so `--radius-full: 9999px` reproduces the v3 literal
+   * exactly rather than v4's `calc(infinity * 1px)` fallback.
+   *
+   * v4 has no `DEFAULT` keyword, so no `--radius-DEFAULT` key is declared: the
+   * unsuffixed `--radius` above *is* the DEFAULT rung, and a literal
+   * `--radius-DEFAULT` would only mint a junk `rounded-DEFAULT` utility that
+   * exists in neither v3 nor v4.
+   *
+   * Left at v4 defaults (outside the Stitch scale, and unused by any screen):
+   * `rounded-xs` 2px, `rounded-2xl` 16px, `rounded-3xl` 24px, `rounded-4xl` 32px.
+   * Add `--radius-xs: initial;` / `--radius-4xl: initial;` here if you want those
+   * off-scale rungs removed outright instead of merely undocumented.
+   */
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Font families — v3 `theme.extend.fontFamily`.
+   *
+   * Deviation (required): the installed self-hosted packages register the
+   * families as 'Geist Variable', 'Geist Mono Variable' and 'Space Grotesk
+   * Variable', not the bare names in the v3 config. The Variable name is listed
+   * first and the v3 name kept as a fallback, so the computed family resolves to
+   * the same self-hosted faces the design intends. The trailing generic
+   * (`sans-serif` / `monospace`) is transcribed from the source.
+   */
+  --font-display: 'Space Grotesk Variable', 'Space Grotesk', sans-serif;
+  --font-headline: 'Space Grotesk Variable', 'Space Grotesk', sans-serif;
+  --font-title: 'Geist Variable', 'Geist', sans-serif;
+  --font-body: 'Geist Variable', 'Geist', sans-serif;
+  --font-label: 'Geist Variable', 'Geist', sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', monospace;
+
+  /* Type scale — v3 `theme.extend.fontSize`. In v4 the size lives on `--text-*`
+   * and its companions use the double-dash form `--text-<key>--<property>`,
+   * which `text-*` resolves via `resolveWith(..., ['--text'], ['--line-height',
+   * '--letter-spacing', '--font-weight'])`. Every token therefore emits
+   * font-size + line-height + letter-spacing + font-weight exactly as the v3
+   * tuple did (the source specifies fontWeight inside every size token).
+   *
+   * The type scale carries no font-family in v3 either: the markup pairs
+   * `font-headline` / `font-body` / `font-mono` with `text-*`, so family is not
+   * embedded here. */
+  --text-display-lg: 36px;
+  --text-display-lg--line-height: 44px;
+  --text-display-lg--letter-spacing: -0.5px;
+  --text-display-lg--font-weight: 600;
+
+  --text-display-lg-mobile: 28px;
+  --text-display-lg-mobile--line-height: 34px;
+  --text-display-lg-mobile--letter-spacing: -0.25px;
+  --text-display-lg-mobile--font-weight: 600;
+
+  --text-headline-md: 20px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.2px;
+  --text-headline-md--font-weight: 600;
+
+  --text-title-md: 15px;
+  --text-title-md--line-height: 20px;
+  --text-title-md--letter-spacing: -0.1px;
+  --text-title-md--font-weight: 600;
+
+  --text-title-sm: 13px;
+  --text-title-sm--line-height: 18px;
+  --text-title-sm--letter-spacing: 0px;
+  --text-title-sm--font-weight: 600;
+
+  --text-body-md: 13px;
+  --text-body-md--line-height: 20px;
+  --text-body-md--letter-spacing: 0px;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 12px;
+  --text-body-sm--line-height: 16px;
+  --text-body-sm--letter-spacing: 0px;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-lg: 13px;
+  --text-label-lg--line-height: 18px;
+  --text-label-lg--letter-spacing: 0px;
+  --text-label-lg--font-weight: 500;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.1px;
+  --text-label-md--font-weight: 500;
+
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.2px;
+  --text-label-sm--font-weight: 500;
+
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+  --text-mono-sm--letter-spacing: 0px;
+  --text-mono-sm--font-weight: 400;
+
+  --text-mono-xs: 11px;
+  --text-mono-xs--line-height: 14px;
+  --text-mono-xs--letter-spacing: 0.1px;
+  --text-mono-xs--font-weight: 500;
+
+  /* Spacing — v3 `theme.extend.spacing`, as `--spacing-<key>`.
+   *
+   * The base `--spacing` unit is deliberately NOT redefined: it stays at v4's
+   * default 0.25rem, which is the same multiplier v3 used, so every numeric
+   * utility in the markup keeps its computed value (w-72 = 18rem = 288px,
+   * pl-80 / px-80 = 20rem = 320px, top-20 / pt-20 = 5rem = 80px, pb-16 = 4rem =
+   * 64px, h-1.5 = 0.375rem = 6px, mt-0.5 / py-0.5 / pr-0.5 = 0.125rem = 2px,
+   * px-1.5 / py-1.5 = 0.375rem = 6px, gap-1 / p-1 = 0.25rem = 4px). Named keys
+   * are additive and resolve before the numeric fallback. */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 24px;
+  --spacing-panel-pad: 16px;
+  --spacing-viewport-inset: 16px;
+
+  /* Motion — v3 `transitionDuration` / `transitionDelay` /
+   * `transitionTimingFunction`, keyed `state-change` and `panel-transition`.
+   *
+   * v4 namespaces (verified against tailwindcss@4.3.5 dist): `duration-*`
+   * resolves `--transition-duration-*`, `delay-*` resolves `--transition-delay-*`,
+   * and `ease-*` resolves `--ease-*`. So `duration-state-change`,
+   * `delay-state-change` and `ease-state-change` are native v4 utilities here and
+   * no `@utility` shim or arbitrary-value form is needed.
+   *
+   * `--default-transition-duration` (150ms) and
+   * `--default-transition-timing-function` are intentionally left alone: v3's
+   * `transition-colors` also defaulted to 150ms cubic-bezier(0.4, 0, 0.2, 1), and
+   * the source config only *adds* named keys, so overriding the defaults would
+   * change the computed value of bare `transition-*` utilities. */
+  --transition-duration-state-change: 100ms;
+  --transition-duration-panel-transition: 200ms;
+
+  --transition-delay-state-change: 0ms;
+  --transition-delay-panel-transition: 0ms;
+
+  --ease-state-change: ease-out;
+  --ease-panel-transition: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/*
+ * Parity shim: bare `rounded`.
+ *
+ * Tailwind v4.3.5 still generates `.rounded` from its deprecated unsuffixed
+ * `--radius` key, which the theme block above sets to 8px, so this shim is
+ * redundant on the current version. It is kept deliberately: `--radius` is
+ * marked "Deprecated" in tailwindcss/theme.css, and if a future release stops
+ * consulting it, `.rounded` would silently fall back to the static 0.25rem
+ * literal and every button, file row, list item and chip in the app would lose
+ * 4px of corner radius. This block lives in the `utilities` layer *after* the
+ * `@import "tailwindcss"` above, so on equal specificity its later source order
+ * wins over whatever Tailwind generates.
+ *
+ * It reads `var(--radius)` rather than repeating 8px, so the theme block stays
+ * the single source of truth for the value. Note this is a utility-layer parity
+ * shim, not a component class: `@utility rounded { ... }` was tested and does
+ * NOT work, because Tailwind appends the core static declaration after custom
+ * utility bodies, so the 0.25rem literal would win.
+ */
+@layer utilities {
+  .rounded {
+    border-radius: var(--radius);
+  }
+}
+
+/*
+ * Dark palette — verbatim from the source `colors.dark` block.
+ *
+ * Declared as plain `:root` custom properties, NOT inside `@theme`, because zero
+ * markup classes across all four screens reference a `dark-*` colour. Keeping
+ * them out of `@theme` means Tailwind generates no `bg-dark-*` / `text-dark-*`
+ * utilities, so an accidental `bg-dark-surface` in a component fails loudly
+ * (class simply does not exist) instead of silently shipping a dark-on-dark
+ * surface in a light-mode-only app. The values are still available to
+ * hand-written CSS and to a future `[data-theme='dark']` / `.dark` switch, and
+ * promoting them later is a copy of this block into `@theme`.
+ *
+ * The `darkMode: 'class'` strategy from the source config is not wired up here:
+ * no dark-mode markup exists yet, and inventing a `@custom-variant dark` would add
+ * behaviour the source does not specify.
+ */
+:root {
+  --color-dark-primary: #ADC7FF;
+  --color-dark-on-primary: #002E68;
+  --color-dark-primary-container: #1A73E8;
+  --color-dark-on-primary-container: #FFFFFF;
+  --color-dark-secondary: #AFC7FB;
+  --color-dark-on-secondary: #15305B;
+  --color-dark-secondary-container: #2E4673;
+  --color-dark-on-secondary-container: #D8E2FF;
+  --color-dark-tertiary: #FFB691;
+  --color-dark-on-tertiary: #552100;
+  --color-dark-tertiary-container: #783100;
+  --color-dark-on-tertiary-container: #FFDBCB;
+  --color-dark-error: #FFB4AB;
+  --color-dark-on-error: #690005;
+  --color-dark-error-container: #93000A;
+  --color-dark-on-error-container: #FFDAD6;
+  --color-dark-background: #10131A;
+  --color-dark-on-background: #E0E2EC;
+  --color-dark-surface: #10131A;
+  --color-dark-surface-dim: #10131A;
+  --color-dark-surface-bright: #363941;
+  --color-dark-surface-container-lowest: #0B0E15;
+  --color-dark-surface-container-low: #191C23;
+  --color-dark-surface-container: #1D2027;
+  --color-dark-surface-container-high: #272A31;
+  --color-dark-surface-container-highest: #32353C;
+  --color-dark-on-surface: #E0E2EC;
+  --color-dark-surface-variant: #414754;
+  --color-dark-on-surface-variant: #C1C6D6;
+  --color-dark-outline: #8B909F;
+  --color-dark-outline-variant: #414754;
+  --color-dark-inverse-surface: #E0E2EC;
+  --color-dark-inverse-on-surface: #2D3038;
+  --color-dark-inverse-primary: #005BC0;
+}

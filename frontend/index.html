@@ -4,10 +4,18 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+    <meta
+      name="description"
+      content="MeshStudio Canvas — inspect STL and reference assets on a floating-card 3D workspace."
+    />
+    <title>MeshStudio Canvas</title>
   </head>
-  <body>
-    <div id="root"></div>
+  <!--
+    Document treatment ported from the Stitch screens' <body> element, e.g.
+    stitch/stl_visualizer_workspace/code.html:164, and the root sizing at :165.
+  -->
+  <body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-secondary-container selection:text-light-on-secondary-container">
+    <div id="root" class="min-h-[1024px] w-full"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,0 +1,155 @@
+/*
+ * MeshStudio Canvas — global (non-utility) stylesheet layer.
+ *
+ * Ported from the `<style>` block in stitch/stl_visualizer_workspace/code.html
+ * lines 143-162 (identical in all four screens), plus the webfont imports that
+ * replace the source's two Google Fonts <link> elements.
+ *
+ * Everything that is not a webfont import lives in `@layer base` so Tailwind
+ * utilities keep overriding it, which matches the source document where the
+ * Tailwind-generated CSS was injected after these rules.
+ */
+
+/* Self-hosted icon webfont, weight 400 only.
+ *
+ * The Stitch source loaded this from the Google Fonts css2 API with a variable
+ * `wght,FILL@100..700,0..1` axis, but no screen sets `font-variation-settings`,
+ * `FILL` or a weight axis on an icon — Google's own helper rule pins
+ * `font-weight: normal` — so the single static 400 instance is the whole of what
+ * is actually rendered. Importing all seven weights would ship six unused woff2
+ * files. `./400.css` is a supported subpath export of the package and declares
+ * `font-family: 'Material Symbols Outlined'` against local `./files/*.woff2`,
+ * which Vite resolves out of node_modules and fingerprints into dist/assets.
+ *
+ * Unlike the CDN stylesheet this contributes only `@font-face` rules: no
+ * `.material-symbols-outlined` selector, so nothing here competes with the
+ * utilities layer and no cascade-layer workaround is needed. The family and
+ * rendering declarations that Google's helper rule used to supply are ported
+ * into the icon rule below. */
+@import '@fontsource/material-symbols-outlined/400.css';
+
+/* Self-hosted variable webfonts (resolved from node_modules and inlined as
+ * @font-face by the Tailwind/Vite CSS pipeline). These register the families
+ * 'Geist Variable', 'Geist Mono Variable' and 'Space Grotesk Variable' that the
+ * --font-* tokens in tokens.css point at. */
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+@layer base {
+  body {
+    margin: 0;
+  }
+
+  /* Icon rule. Two parts, both required:
+   *
+   * 1. The Stitch sizing reset, verbatim from source lines 144-154. `1em` tracks
+   *    the font-size set by the paired `text-[Npx]` utility, so the glyph box
+   *    scales with the icon size exactly as it did under the v3 CDN build.
+   *
+   * 2. The family and ligature-rendering declarations that Google's CDN helper
+   *    rule used to supply. The source's own <style> block never declared
+   *    `font-family`, so with the CDN import gone these are what stop the
+   *    ligature names (`deployed_code`, `view_in_ar`, …) rendering as literal
+   *    words. `'liga'` is the feature that maps a ligature name to its glyph;
+   *    `letter-spacing: normal`, `text-transform: none` and `word-wrap: normal`
+   *    protect that mapping from inherited tracking, casing and wrapping.
+   *
+   * `font-size: 24px` is Google's default and is ported as the fallback for icon
+   * call sites that pass no size utility — e.g. the source's
+   * `h(Icon, { name: 'view_quilt', className: 'text-light-primary' })`, ported as
+   * `<Icon name="view_quilt" className="text-light-primary" />`, where the
+   * component's `text-[16px]` default is replaced rather than merged. Because
+   * this sits in the `base` layer, any `text-[15px]`…`text-[22px]` utility in the
+   * `utilities` layer still overrides it, which is the effective order the source
+   * document had (Google's <link> first, Tailwind's generated CSS after). */
+  .material-symbols-outlined,
+  .material-symbols-rounded,
+  .material-symbols-sharp,
+  .material-icons {
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    letter-spacing: normal;
+    text-transform: none;
+    word-wrap: normal;
+    -webkit-font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1 !important;
+    box-sizing: content-box;
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    vertical-align: middle;
+  }
+
+  /* Canvas dot grid, verbatim from source lines 155-158. #C1C6D6 is the
+   * `light-outline-variant` token; the literal is kept so this block stays a
+   * faithful copy of the source rule. It sets background-image/-size only, so it
+   * composes with the `bg-light-surface` colour utility applied to the same
+   * element rather than fighting it. */
+  .stitch-dot-grid {
+    background-image: radial-gradient(#C1C6D6 1.15px, transparent 1.15px);
+    background-size: 20px 20px;
+  }
+
+  /* Floating-panel scrollbars, verbatim from source lines 159-161. WebKit-only,
+   * as in the source; no `scrollbar-width` / `scrollbar-color` pair is added
+   * because the source did not define one and Firefox parity means keeping the
+   * platform default. */
+  .panel-scroll::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .panel-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .panel-scroll::-webkit-scrollbar-thumb {
+    background: #C1C6D6;
+    border-radius: 9999px;
+  }
+}
+
+/*
+ * Reduced-motion override (accessibility requirement).
+ *
+ * The design system's entire motion budget is the two named transitions —
+ * `state-change` (100ms) and `panel-transition` (200ms) — plus whatever
+ * `transition-colors` defaults Tailwind supplies. When the user asks the OS to
+ * reduce motion, both are collapsed:
+ *
+ *   1. the token variables are rewritten, so any hand-written CSS that reads
+ *      `var(--transition-duration-state-change)` also stops animating;
+ *   2. a universal `!important` clamp guarantees the result for utilities and
+ *      third-party CSS alike, independent of cascade-layer position.
+ *
+ * 0.01ms rather than 0ms is deliberate: it is imperceptible but still fires
+ * `transitionend`/`animationend`, so JS that awaits a transition (panel collapse
+ * hand-offs) does not hang. `animation-iteration-count: 1` stops any looping
+ * animation on its first cycle; `scroll-behavior: auto` disables smooth scrolling.
+ */
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --transition-duration-state-change: 0.01ms;
+      --transition-duration-panel-transition: 0.01ms;
+      --transition-delay-state-change: 0ms;
+      --transition-delay-panel-transition: 0ms;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
