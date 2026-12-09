@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" role="img" aria-labelledby="t2 d2">
+  <title id="t2">How the pieces fit: a folder of models, a Go service, one repository seam, four screens</title>
+  <desc id="d2">Left to right: the model library on disk feeds the Go service, which serves JSON and
+    model bytes over HTTP. The frontend reaches it through a single repository interface that also has
+    a fixture implementation, so the app runs before the backend exists. Four screens consume it.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#727785"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="380" fill="#F9F9FF"/>
+
+  <text x="56" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="28" font-weight="700" fill="#191C23">One seam, two implementations</text>
+  <text x="56" y="80" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="18" fill="#414754">The screens never know which data source is wired up.</text>
+
+  <!-- Column 1: library on disk -->
+  <g>
+    <rect x="56" y="120" width="230" height="150" rx="16" fill="#FFFFFF" stroke="#C1C6D6"/>
+    <text x="76" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="19" font-weight="600" fill="#191C23">Model library</text>
+    <text x="76" y="180" font-family="'SF Mono', ui-monospace, Menlo, Consolas, monospace"
+          font-size="15" fill="#414754">/mnt/nas/STL</text>
+    <text x="76" y="212" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#414754">categories, projects,</text>
+    <text x="76" y="234" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#414754">.stl · .3mf · images · info.md</text>
+    <text x="76" y="260" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="15" fill="#9E4300">configured, not hardcoded</text>
+  </g>
+
+  <!-- Column 2: Go service -->
+  <g>
+    <rect x="356" y="120" width="230" height="150" rx="16" fill="#FFFFFF" stroke="#C1C6D6"/>
+    <text x="376" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="19" font-weight="600" fill="#191C23">Go service</text>
+    <text x="376" y="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#414754">lazy folder listing</text>
+    <text x="376" y="204" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#414754">metadata from info.md</text>
+    <text x="376" y="228" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#414754">byte-range model fetch</text>
+    <text x="376" y="256" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="15" fill="#BA1A1A">no dotfiles · no path escape</text>
+  </g>
+
+  <!-- Column 3: the seam -->
+  <g>
+    <rect x="656" y="104" width="250" height="182" rx="16" fill="#F2F3FD" stroke="#005BBF" stroke-width="2"/>
+    <text x="676" y="136" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="19" font-weight="700" fill="#005BBF">MeshRepository</text>
+    <text x="676" y="160" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="15" fill="#414754">one interface, one export</text>
+    <rect x="676" y="176" width="210" height="42" rx="8" fill="#FFFFFF" stroke="#C1C6D6"/>
+    <text x="690" y="202" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#191C23">fixtures  ← ships today</text>
+    <rect x="676" y="226" width="210" height="42" rx="8" fill="#FFFFFF" stroke="#C1C6D6" stroke-dasharray="5 4"/>
+    <text x="690" y="252" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#414754">http  ← when it lands</text>
+  </g>
+
+  <!-- Column 4: screens -->
+  <g>
+    <rect x="976" y="120" width="180" height="150" rx="16" fill="#FFFFFF" stroke="#C1C6D6"/>
+    <text x="996" y="148" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="17" font-weight="600" fill="#191C23">Four screens</text>
+    <text x="996" y="176" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#414754">/folders</text>
+    <text x="996" y="200" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#414754">/viewer</text>
+    <text x="996" y="224" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#414754">/assembly</text>
+    <text x="996" y="248" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+          font-size="16" fill="#414754">/info</text>
+  </g>
+
+  <!-- Connectors -->
+  <g stroke="#727785" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <path d="M286 195 L348 195"/>
+    <path d="M586 195 L648 195"/>
+    <path d="M906 195 L968 195"/>
+  </g>
+  <text x="292" y="185" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="15" fill="#727785">reads</text>
+  <text x="592" y="185" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="15" fill="#727785">JSON</text>
+  <text x="912" y="185" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="15" fill="#727785">props</text>
+
+  <!-- Status band -->
+  <rect x="56" y="304" width="1100" height="46" rx="12" fill="#ECEDF7"/>
+  <circle cx="82" cy="327" r="7" fill="#137333"/>
+  <text x="98" y="333" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="17" fill="#191C23">Frontend built and running on fixtures</text>
+  <circle cx="500" cy="327" r="7" fill="#B06000"/>
+  <text x="516" y="333" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="17" fill="#191C23">Go service in progress — the seam is what makes that swap one line</text>
+</svg>

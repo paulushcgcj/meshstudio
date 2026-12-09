@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-labelledby="t d">
+  <title id="t">Mesh Studio — a browser workspace for a local 3D printing model library</title>
+  <desc id="d">Schematic of the workspace: a dot-grid canvas holding a four-rail frame assembly,
+    with a floating folder panel on the left, a transform panel on the right, and a breadcrumb bar
+    above. Colours and panel geometry are taken from the project design system.</desc>
+
+  <defs>
+    <!-- The product's own motif: 1.15px dots on a 20px pitch, colour light-outline-variant. -->
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1.15" fill="#C1C6D6"/>
+    </pattern>
+
+    <!-- Ambient + crisp border, the elevation recipe from DESIGN.md. -->
+    <filter id="panelShadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#191C23" flood-opacity="0.07"/>
+    </filter>
+
+    <linearGradient id="railCobalt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1A73E8"/><stop offset="1" stop-color="#005BBF"/>
+    </linearGradient>
+    <linearGradient id="railSlate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5A729F"/><stop offset="1" stop-color="#475E8C"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Canvas: surface colour from the token set, dot grid over it. -->
+  <rect width="1200" height="420" fill="#F9F9FF"/>
+  <rect width="1200" height="420" fill="url(#dots)"/>
+
+  <!-- Breadcrumb pill, as the chrome renders it. -->
+  <g filter="url(#panelShadow)">
+    <rect x="56" y="34" width="252" height="40" rx="20" fill="#FFFFFF" stroke="#C1C6D6"/>
+  </g>
+  <circle cx="80" cy="54" r="13" fill="#005BBF"/>
+  <path d="M74 50h12v8h-12z M77 47h6v3h-6z" fill="#FFFFFF" opacity="0.92"/>
+  <text x="102" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="17" font-weight="600" fill="#191C23">Mesh Studio</text>
+  <text x="212" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="15" fill="#414754">3d-printing</text>
+
+  <!-- Title block. -->
+  <text x="56" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="46" font-weight="700" fill="#191C23">Your STL library,</text>
+  <text x="56" y="200" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="46" font-weight="700" fill="#005BBF">without the slicer.</text>
+  <text x="56" y="242" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="19" fill="#414754">Browse, inspect, read the metadata and</text>
+  <text x="56" y="268" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="19" fill="#414754">plan the build plate — locally.</text>
+
+  <!-- Grounding note: this is a schematic, not a capture. -->
+  <text x="56" y="330" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="15" fill="#727785">Schematic of the interface, not a screenshot.</text>
+
+  <!-- Plate grid under the assembly. -->
+  <g opacity="0.55">
+    <path d="M690 300 L840 232 L1050 232 L900 300 Z" fill="none" stroke="#C1C6D6"/>
+    <path d="M712 292 L922 292 M734 284 L944 284 M756 276 L966 276 M778 268 L988 268 M800 260 L1010 260 M822 252 L1032 252"
+          stroke="#DEE2F2" stroke-width="1"/>
+    <path d="M738 278 L888 210 M786 278 L936 210 M834 278 L984 210 M882 278 L1032 210"
+          stroke="#DEE2F2" stroke-width="1"/>
+  </g>
+
+  <!-- Frame assembly: the same four-rails-plus-corner set the app builds procedurally.
+       Top/back rail, bottom/front rail, two side rails, one terracotta corner joiner. -->
+  <g>
+    <path d="M742 246 L900 172 L958 172 L800 246 Z" fill="url(#railCobalt)"/>
+    <path d="M742 246 L742 258 L800 258 L800 246 Z" fill="#005BBF" opacity="0.75"/>
+    <path d="M800 246 L800 258 L958 184 L958 172 Z" fill="#1A73E8" opacity="0.6"/>
+
+    <path d="M818 296 L976 222 L1034 222 L876 296 Z" fill="url(#railSlate)"/>
+    <path d="M818 296 L818 308 L876 308 L876 296 Z" fill="#475E8C" opacity="0.75"/>
+    <path d="M876 296 L876 308 L1034 234 L1034 222 Z" fill="#5A729F" opacity="0.6"/>
+
+    <path d="M742 246 L818 296 L818 308 L742 258 Z" fill="#475E8C"/>
+    <path d="M958 172 L1034 222 L1034 234 L958 184 Z" fill="#5A729F" opacity="0.85"/>
+
+    <!-- Corner joiner, tertiary accent — the multi-select/gizmo colour in the token set. -->
+    <path d="M734 238 L766 224 L790 240 L758 254 Z" fill="#9E4300"/>
+    <path d="M734 238 L734 252 L758 268 L758 254 Z" fill="#7A3400"/>
+    <path d="M758 254 L758 268 L790 254 L790 240 Z" fill="#B06000"/>
+  </g>
+
+  <!-- Left floating panel: folder contents. -->
+  <g filter="url(#panelShadow)">
+    <rect x="596" y="62" width="196" height="150" rx="16" fill="#FFFFFF" stroke="#C1C6D6"/>
+  </g>
+  <text x="614" y="88" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="16" font-weight="600" fill="#191C23">Files</text>
+  <rect x="742" y="74" width="36" height="18" rx="9" fill="#F2F3FD"/>
+  <text x="751" y="87" font-family="'Segoe UI', Roboto, monospace" font-size="13" fill="#414754">8</text>
+  <g>
+    <rect x="610" y="100" width="168" height="26" rx="8" fill="#F2F3FD" stroke="#005BBF"/>
+    <rect x="620" y="108" width="10" height="10" rx="2" fill="#005BBF"/>
+    <rect x="638" y="109" width="90" height="8" rx="4" fill="#414754" opacity="0.5"/>
+    <rect x="610" y="130" width="168" height="26" rx="8" fill="#FFFFFF" stroke="#DEE2F2"/>
+    <rect x="638" y="139" width="72" height="8" rx="4" fill="#414754" opacity="0.35"/>
+    <rect x="610" y="160" width="168" height="26" rx="8" fill="#FFFFFF" stroke="#DEE2F2"/>
+    <rect x="638" y="169" width="104" height="8" rx="4" fill="#414754" opacity="0.35"/>
+  </g>
+  <text x="610" y="203" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="14" fill="#727785">multi-select into the scene</text>
+
+  <!-- Right floating panel: transform sliders. -->
+  <g filter="url(#panelShadow)">
+    <rect x="984" y="86" width="172" height="132" rx="16" fill="#FFFFFF" stroke="#C1C6D6"/>
+  </g>
+  <text x="1000" y="112" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="16" font-weight="600" fill="#191C23">Transform</text>
+  <g stroke-width="4" stroke-linecap="round">
+    <line x1="1000" y1="140" x2="1140" y2="140" stroke="#E6E8F2"/>
+    <line x1="1000" y1="140" x2="1074" y2="140" stroke="#005BBF"/>
+    <circle cx="1074" cy="140" r="7" fill="#005BBF"/>
+    <line x1="1000" y1="170" x2="1140" y2="170" stroke="#E6E8F2"/>
+    <line x1="1000" y1="170" x2="1104" y2="170" stroke="#005BBF"/>
+    <circle cx="1104" cy="170" r="7" fill="#005BBF"/>
+    <line x1="1000" y1="200" x2="1140" y2="200" stroke="#E6E8F2"/>
+    <line x1="1000" y1="200" x2="1040" y2="200" stroke="#005BBF"/>
+    <circle cx="1040" cy="200" r="7" fill="#005BBF"/>
+  </g>
+
+  <!-- Bottom hint pill. -->
+  <g filter="url(#panelShadow)">
+    <rect x="700" y="344" width="300" height="34" rx="17" fill="#FFFFFF" stroke="#C1C6D6"/>
+  </g>
+  <text x="722" y="366" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        font-size="15" fill="#414754">Drag to orbit · scroll to zoom</text>
+</svg>
