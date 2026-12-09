@@ -1,0 +1,148 @@
+# MeshStudio model-library service
+
+Read-only `net/http` service that exposes the local STL library (by default the
+NAS mount `/mnt/nas/STL`) to the React frontend. Stdlib only — no third-party
+dependencies, no database, no auth (v1 is a local tool).
+
+The API contract lives in
+`~/Plans/paulushcgcj/meshstudio/stitch-react-port/10-topics/backend-api-contract.md`;
+where the measured library survey
+(`…/90-evidence/library-root-survey.md`) contradicts the contract, the survey
+wins and the deviation is noted below.
+
+## Run
+
+```bash
+cd backend
+go run ./cmd/meshstudio-server            # listens on :8080, root /mnt/nas/STL
+MESHSTUDIO_MODEL_ROOT=/tmp/my-library MESHSTUDIO_ADDR=:9090 go run ./cmd/meshstudio-server
+```
+
+Startup validation fails fast (exit 1, message names the variable) if the
+model root is missing, is not a directory, or cannot be listed. Shutdown is
+graceful on SIGINT/SIGTERM.
+
+## Configuration
+
+Every variable is read in exactly one place (`internal/config`). The only
+occurrence of `/mnt/nas/STL` in the code is the default constant.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MESHSTUDIO_MODEL_ROOT` | `/mnt/nas/STL` | Library root. Validated at startup: must exist, be a directory, be readable. |
+| `MESHSTUDIO_ADDR` | `:8080` | Listen address (`host:port` or `:port`). |
+| `MESHSTUDIO_EXCLUDE` | `mnemon,9-Downloads,to_ssd` | Comma-separated **top-level** entries to hide completely (downloader scratch dirs). They are unlistable *and* unresolvable — requests for them 404. |
+| `MESHSTUDIO_CORS_ORIGIN` | *(empty = CORS off)* | Single allowed browser origin, e.g. `http://localhost:5173`. Enables GET/HEAD/OPTIONS CORS with the `Range` header and preflight support. |
+
+## Endpoints (all GET, base `/api/v1`)
+
+| Endpoint | Query | Returns |
+| --- | --- | --- |
+| `/health` | — | `{status, version, modelRoot, folders}` — `folders` is the visible top-level directory count. |
+| `/folders` | `path` (optional, root-relative), `depth=1\|all` (default `1`) | One `FolderNode`, lazily: categories (with contents-derived counts) and projects at that level. `depth=all` recurses through **categories only**, capped at 400 expansions / depth 6. `ETag` (weak) + `Cache-Control: private, max-age=30, must-revalidate`; honours `If-None-Match`. |
+| `/project` | `path` (required) | `ProjectSummary`. |
+| `/project/meta` | `path` | `ProjectMeta` breadcrumbs (from `info.md` frontmatter when present, directory-derived fallbacks otherwise). |
+| `/project/files` | `path`, `kind=3d\|image\|all` (default `all`) | `ProjectFile[]` with STL `triangleCount` (binary header, `(size-84)/50`) and, for files ≤ 32 MB, a streamed `boundingBoxMm`; `widthPx`/`heightPx` for png/jpg. `renderable: true` only for `format: "stl"`. |
+| `/project/info` | `path`, `doc=info\|page` (default `info`) | Raw `text/markdown` bytes of `info.md` **or** `page.md` — the two documents are never conflated. 404 `info_not_found` when absent (the common case: only ~52 of ~102 projects have metadata). |
+| `/project/assembly` | `path` | `assembly.json` passthrough when the project declares one, else 404 `assembly_not_found` (client falls back to deriving parts from `/files`). |
+| `/project/asset` | `path`, `file` (project-relative, may contain `/`) | Raw bytes via `http.ServeContent`: `Accept-Ranges: bytes`, full `Range`/`If-Range` support, strong `ETag` (mtime+size), `Last-Modified`, conditional 304. Content types: `model/stl`, `model/3mf`, `model/gltf-binary`, `model/obj`, `application/step`, `image/png`, `image/jpeg`, `image/webp`, `text/markdown`, `text/plain`, `application/zip`, else `application/octet-stream`. |
+
+Errors are RFC 9457 `application/problem+json` with the contract's codes:
+`invalid_path`, `invalid_query`, `project_not_found`, `folder_not_found`,
+`asset_not_found`, `info_not_found`, `assembly_not_found`,
+`library_unavailable` (409), `range_not_satisfiable` (416), `internal` (500),
+plus `not_found`/`method_not_allowed` for unknown API routes.
+
+### Deviations from the contract (survey-driven)
+
+1. **Project addressing.** `/projects/{designId}/…` became
+   `/project…?path=<root-relative path>`. Folder names are not unique ids, and
+   a trailing `{path...}` wildcard cannot appear mid-pattern in Go's
+   `ServeMux`, so paths travel as query parameters. `designId` is still
+   reported in payloads, resolved in the survey's order: `info.md`
+   `design_id:` → trailing ` - <digits>` folder suffix → folder name.
+2. **Health `projects` count → `folders`.** Counting projects would require
+   the forbidden full-tree walk (8,964 files / 169 GB); `folders` is one
+   readdir.
+3. **Asset caching downgraded** per the contract's own OQ-006 clause: the NAS
+   tree is mutated in place, so assets get `private, max-age=300,
+   must-revalidate` with a strong ETag instead of `immutable`.
+4. **`format` enum** is the survey's extended set (`stl 3mf glb gltf obj step
+   chitubox lys zip png jpg webp md txt unknown`); `jpeg` folds to `jpg`.
+5. **No gzip.** Responses are identity-coded (JSON payloads are one level
+   small; binaries must not be gzipped for byte-range serving).
+6. **`/project/metadata`** (frontmatter-as-record) is not implemented — the
+   contract marks it optional and the frontend parses raw `info.md` itself.
+
+## Security rules (non-negotiable, all tested)
+
+The library root contains `/mnt/nas/STL/.env` with a live token, `.DS_Store`
+files and downloader tooling. Therefore:
+
+- **Hidden entries never exist** for this service: any path component starting
+  with `.` (and `__pycache__`) is rejected with 400 `invalid_path` at every
+  entry point — list, detail, files, info, asset. `.env` can never be served.
+- **Containment** is checked twice: lexically after joining onto the resolved
+  root, and again after `filepath.EvalSymlinks`, using separator-boundary
+  comparison (so `/mnt/nas/STLevil` does not pass a naive prefix check).
+  Escaping symlinks answer 400, missing paths 404.
+- `..` components are rejected, never normalised — including in the asset
+  `file` parameter before joining.
+- Excluded top-level directories are unreachable through every endpoint.
+- Error bodies never contain absolute filesystem paths; the real error goes to
+  the server log only. Request logs record method/path/status — never file
+  contents.
+- Listings are lazy (one directory level per call) and walks are budgeted
+  (2000 files / 200 dirs per project, 400 nodes for `depth=all`), so no
+  request can turn into a 169 GB crawl.
+
+## CORS vs Vite proxy — recommendation
+
+CORS is **off by default**. The recommended frontend setup is the **Vite dev
+proxy** instead:
+
+```ts
+// vite.config.ts
+server: { proxy: { '/api': 'http://localhost:8080' } }
+```
+
+The proxy keeps the frontend same-origin (no preflights, no origin
+management, identical behaviour in dev and any future preview build) and the
+`MeshRepository` HTTP implementation can just use relative `/api/v1/…` URLs.
+`MESHSTUDIO_CORS_ORIGIN=http://localhost:5173` remains available for pointing
+a dev server at the backend cross-origin directly; it allows GET/HEAD/OPTIONS
+and the `Range` request header (needed because `Range` is not
+CORS-safelisted, so browsers preflight ranged STL fetches).
+
+## Tests
+
+Hermetic — they build synthetic fixture trees with `t.TempDir()`
+(`internal/testtree`) and never touch the NAS (which may be unmounted in CI
+and is 169 GB regardless):
+
+```bash
+cd backend
+gofmt -l .          # must print nothing
+go vet ./...
+go test -race ./...
+```
+
+Covered: both project layouts (downloaded `files/`+`images/`+`info.md` vs
+hand-organised loose models) and contents-derived classification, designId
+resolution order, dotfile rejection at every endpoint, `..`/absolute/encoded
+(`%2e%2e%2f`) traversal, sibling-prefix and planted-symlink escapes, Range
+correctness incl. 416 problem+json, ETag/304 flows, problem+json code
+taxonomy, format/kind classification, binary-vs-ASCII STL parsing, config
+validation, and CORS on/off.
+
+## Layout
+
+```
+cmd/meshstudio-server/   wiring: config → repo → router → graceful shutdown
+internal/config/         env parsing + startup validation (single source)
+internal/library/        filesystem repository (no HTTP types): containment,
+                         classification, summaries, files, STL geometry, docs
+internal/httpapi/        ServeMux routing, handlers, problem+json, ETag/Range,
+                         CORS + request-log middleware
+internal/testtree/       synthetic fixture builder for tests
+```
