@@ -1,0 +1,77 @@
+// Command meshstudio-server serves the local STL model library over HTTP.
+// This file is wiring only: configuration, startup validation, and graceful
+// shutdown on SIGINT/SIGTERM.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/paulushcgcj/meshstudio/backend/internal/config"
+	"github.com/paulushcgcj/meshstudio/backend/internal/httpapi"
+	"github.com/paulushcgcj/meshstudio/backend/internal/library"
+)
+
+func main() {
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	if err := run(logger); err != nil {
+		logger.Error("fatal", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(logger *slog.Logger) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("configuration: %w", err)
+	}
+	repo, err := library.New(cfg.ModelRoot, cfg.Exclude)
+	if err != nil {
+		return fmt.Errorf("model library: %w", err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           httpapi.NewRouter(repo, cfg.CORSOrigin, logger),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	// Buffered so the goroutine never blocks if run returns via the signal
+	// path first; Shutdown gives it its exit.
+	errCh := make(chan error, 1)
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- fmt.Errorf("listen: %w", err)
+		}
+	}()
+
+	logger.Info("meshstudio listening",
+		"addr", cfg.Addr,
+		"modelRoot", repo.Root(),
+		"exclude", cfg.Exclude,
+		"corsOrigin", cfg.CORSOrigin,
+	)
+
+	select {
+	case err := <-errCh:
+		return err
+	case <-ctx.Done():
+		logger.Info("shutting down")
+		shutCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutCtx); err != nil {
+			return fmt.Errorf("shutdown: %w", err)
+		}
+		return nil
+	}
+}
