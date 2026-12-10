@@ -1,4 +1,6 @@
 import type { FC } from 'react'
+import { useEffect, useRef } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { cx } from '../../../lib/cx'
 import { Chip } from '../../../components/ui/Chip'
 import { Icon } from '../../../components/ui/Icon'
@@ -80,6 +82,22 @@ export const FolderExplorerCard: FC<FolderExplorerCardProps> = ({
   onLoadMore,
 }) => {
   const totalMB = files.reduce((sum, file) => sum + toDisplayMB(file.sizeBytes), 0)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const rowVirtualizer = useVirtualizer({
+    count: files.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 60,
+    overscan: 8,
+  })
+  const virtualItems = rowVirtualizer.getVirtualItems()
+
+  useEffect(() => {
+    const last = virtualItems[virtualItems.length - 1]
+    if (!last) return
+    if (last.index >= files.length - 1 && hasNextPage && !isFetchingNextPage && onLoadMore) {
+      onLoadMore()
+    }
+  }, [virtualItems, files.length, hasNextPage, isFetchingNextPage, onLoadMore])
 
   return (
     <PanelRail ariaLabel="Project folder explorer">
@@ -119,86 +137,98 @@ export const FolderExplorerCard: FC<FolderExplorerCardProps> = ({
         </span>
       </div>
 
-      <ul
+      <div
+        ref={scrollRef}
         id="project-file-list"
         data-component-id="list-two-line"
         data-component-type="list"
         data-component-variant="two-line"
-        className="flex-1 overflow-y-auto panel-scroll flex flex-col gap-gutter-xs pr-0.5"
+        className="flex-1 overflow-y-auto panel-scroll pr-0.5"
       >
         {isLoadingFiles && files.length === 0 ? (
-          <li
+          <div
             role="status"
             aria-live="polite"
             className="px-gutter-md py-gutter-lg rounded bg-light-surface-container-low border border-light-outline-variant flex items-center gap-gutter-sm text-light-on-surface-variant"
           >
             <Icon name="hourglass_top" className="text-[18px] text-light-primary" />
             <span className="font-body text-body-sm">Loading files…</span>
-          </li>
-        ) : null}
-        {files.map((file) => {
-          const isModel = file.kind === 'model'
-          const active = isModel ? selectedIds.has(file.id) && !activeImageId : activeImageId === file.id
+          </div>
+        ) : (
+          <ul className="relative w-full" style={{ height: `${rowVirtualizer.getTotalSize()}px` }}>
+            {virtualItems.map((virtualRow) => {
+              const file = files[virtualRow.index]
+              if (!file) return null
+              const isModel = file.kind === 'model'
+              const active = isModel ? selectedIds.has(file.id) && !activeImageId : activeImageId === file.id
 
-          return (
-            <li key={file.id}>
-              <button
-                type="button"
-                {...(isModel
-                  ? { role: 'checkbox' as const, 'aria-checked': selectedIds.has(file.id) }
-                  : { 'aria-pressed': Boolean(active) })}
-                onClick={() => onSelectFile(file)}
-                className={cx(
-                  'w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded text-left',
-                  'transition-colors duration-state-change border',
-                  active
-                    ? 'bg-light-surface-container-low border-light-primary'
-                    : 'bg-light-surface-container-lowest border-transparent hover:bg-light-surface-container-low',
-                )}
-              >
-                <span className="flex items-center gap-gutter-sm min-w-0">
-                  <Icon
-                    name={iconFor(file)}
+              return (
+                <li
+                  key={file.id}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  className="absolute left-0 top-0 w-full pb-gutter-xs"
+                  style={{ transform: `translateY(${virtualRow.start}px)` }}
+                >
+                  <button
+                    type="button"
+                    {...(isModel
+                      ? { role: 'checkbox' as const, 'aria-checked': selectedIds.has(file.id) }
+                      : { 'aria-pressed': Boolean(active) })}
+                    onClick={() => onSelectFile(file)}
                     className={cx(
-                      'text-[18px]',
-                      active ? 'text-light-primary' : 'text-light-on-surface-variant',
+                      'w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded text-left',
+                      'transition-colors duration-state-change border',
+                      active
+                        ? 'bg-light-surface-container-low border-light-primary'
+                        : 'bg-light-surface-container-lowest border-transparent hover:bg-light-surface-container-low',
                     )}
-                  />
-                  <span className="flex flex-col min-w-0">
-                    <span
-                      data-design-text-token="label-lg"
-                      className="font-label text-label-lg text-light-on-surface truncate"
-                    >
-                      {file.name}
+                  >
+                    <span className="flex items-center gap-gutter-sm min-w-0">
+                      <Icon
+                        name={iconFor(file)}
+                        className={cx(
+                          'text-[18px]',
+                          active ? 'text-light-primary' : 'text-light-on-surface-variant',
+                        )}
+                      />
+                      <span className="flex flex-col min-w-0">
+                        <span
+                          data-design-text-token="label-lg"
+                          className="font-label text-label-lg text-light-on-surface truncate"
+                        >
+                          {file.name}
+                        </span>
+                        <span
+                          data-design-text-token="mono-xs"
+                          className="font-mono text-mono-xs text-light-on-surface-variant tabular-nums"
+                        >
+                          {detailFor(file)}
+                        </span>
+                      </span>
                     </span>
-                    <span
-                      data-design-text-token="mono-xs"
-                      className="font-mono text-mono-xs text-light-on-surface-variant tabular-nums"
-                    >
-                      {detailFor(file)}
-                    </span>
-                  </span>
-                </span>
-                <Icon
-                  name={
-                    isModel
-                      ? selectedIds.has(file.id)
-                        ? 'check_box'
-                        : 'check_box_outline_blank'
-                      : active
-                        ? 'visibility'
-                        : 'open_in_new'
-                  }
-                  className={cx(
-                    'text-[18px]',
-                    active ? 'text-light-primary' : 'text-light-on-surface-variant',
-                  )}
-                />
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+                    <Icon
+                      name={
+                        isModel
+                          ? selectedIds.has(file.id)
+                            ? 'check_box'
+                            : 'check_box_outline_blank'
+                          : active
+                            ? 'visibility'
+                            : 'open_in_new'
+                      }
+                      className={cx(
+                        'text-[18px]',
+                        active ? 'text-light-primary' : 'text-light-on-surface-variant',
+                      )}
+                    />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
 
       {hasNextPage ? (
         <div className="pt-gutter-xs">
