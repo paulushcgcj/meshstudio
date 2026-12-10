@@ -215,7 +215,7 @@ describe('httpRepository', () => {
     stubFetch({
       items: [
         { id: 'a.stl', name: 'a.stl', kind: 'image', format: 'png', sizeBytes: 10, renderable: true },
-        { id: 'b.3mf', name: 'b.3mf', kind: 'model', format: 'stl', sizeBytes: 20, renderable: true },
+        { id: 'b.step', name: 'b.step', kind: 'model', format: 'stl', sizeBytes: 20, renderable: true },
       ],
       nextCursor: null,
       total: null,
@@ -224,7 +224,7 @@ describe('httpRepository', () => {
 
     const page = await createHttpRepository('').getFiles('/x')
 
-    // A server that mislabels a file cannot put an image in the 3D scene or hand a 3MF to STLLoader.
+    // A server that mislabels a file cannot put an image in the 3D scene or mark a non-renderable model as renderable.
     expect(page.items.map((f) => f.kind)).toEqual(['model', 'model'])
     expect(page.items.map((f) => f.renderable)).toEqual([true, false])
     expect(page.nextCursor).toBeNull()
