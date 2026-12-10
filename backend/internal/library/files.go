@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -32,6 +33,14 @@ type ProjectFile struct {
 	HeightPx      *int    `json:"heightPx,omitempty"`
 }
 
+// FileListing is a paginated file listing envelope.
+type FileListing struct {
+	Items      []ProjectFile `json:"items"`
+	NextCursor *string       `json:"nextCursor"`
+	Total      *int          `json:"total"`
+	Truncated  bool          `json:"truncated"`
+}
+
 // FileEntry is the collected on-disk fact for one project file.
 type FileEntry struct {
 	ID     string
@@ -48,6 +57,156 @@ const (
 	walkFileBudget = 2000
 	walkDirBudget  = 200
 )
+
+// FilesPage lists a project's files with pagination. It walks in deterministic
+// order (name-sorted per directory, depth-first as encountered), skips offset
+// matching files, collects up to limit, and probes one extra matching file to
+// set NextCursor. Geometry/dimensions are derived only for the returned page.
+func (r *Repo) FilesPage(ctx context.Context, rel, kind string, offset, limit int) (*FileListing, error) {
+	want, err := kindFilter(kind)
+	if err != nil {
+		return nil, err
+	}
+	if offset < 0 {
+		return nil, fmt.Errorf("offset must not be negative: %w", ErrInvalidQuery)
+	}
+	if limit < 1 {
+		return nil, fmt.Errorf("limit must be at least 1: %w", ErrInvalidQuery)
+	}
+	k, err := r.projectDir(ctx, rel)
+	if err != nil {
+		return nil, err
+	}
+	entries, hasMore, truncated, err := r.collectFilesWindow(ctx, k.abs, "", k.entries, want, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]ProjectFile, 0, len(entries))
+	for _, e := range entries {
+		pf := ProjectFile{
+			ID:         e.ID,
+			Name:       e.Name,
+			Kind:       e.Kind,
+			Format:     e.Format,
+			SizeBytes:  e.Size,
+			SizeMB:     round1MB(e.Size),
+			Renderable: e.Format == "stl",
+		}
+		if e.Format == "stl" {
+			geo, err := InspectSTL(ctx, e.Abs, e.Size)
+			if err != nil {
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return nil, ctxErr
+				}
+			} else {
+				pf.TriangleCount = geo.TriangleCount
+				pf.BoundingBoxMm = geo.BoundingBoxMm
+			}
+		}
+		if e.Format == "png" || e.Format == "jpg" {
+			if w, h, ok := imageDimensions(e.Abs); ok {
+				pf.WidthPx = &w
+				pf.HeightPx = &h
+			}
+		}
+		items = append(items, pf)
+	}
+	var next *string
+	if hasMore {
+		n := strconv.Itoa(offset + len(items))
+		next = &n
+	}
+	return &FileListing{Items: items, NextCursor: next, Total: nil, Truncated: truncated}, nil
+}
+
+// collectFilesWindow walks a project directory in the same deterministic order
+// as collectFiles, but only materializes matching entries in the
+// [offset, offset+limit) window. It probes one extra matching entry to report
+// hasMore. truncated is true only when a hard safety cap stopped the walk
+// before exhaustion.
+func (r *Repo) collectFilesWindow(ctx context.Context, abs, relForID string, preloaded []os.DirEntry, wantKind string, offset, limit int) ([]FileEntry, bool, bool, error) {
+	page := make([]FileEntry, 0, limit)
+	seen := 0  // matching files seen (including skipped)
+	files := 0 // total regular files encountered (budget)
+	dirs := 0
+	hasMore := false
+	truncated := false
+
+	var walk func(dirAbs, dirRel string, entries []os.DirEntry) (bool, error)
+	walk = func(dirAbs, dirRel string, entries []os.DirEntry) (bool, error) {
+		for _, e := range entries {
+			if err := ctx.Err(); err != nil {
+				return false, err
+			}
+			if files >= walkFileBudget || dirs >= walkDirBudget {
+				truncated = true
+				return false, nil
+			}
+			if isHidden(e.Name()) {
+				continue
+			}
+			childAbs := dirAbs + string(os.PathSeparator) + e.Name()
+			childRel := path.Join(dirRel, e.Name())
+			if e.IsDir() {
+				dirs++
+				sub, err := visibleEntries(childAbs)
+				if err != nil {
+					continue
+				}
+				cont, err := walk(childAbs, childRel, sub)
+				if err != nil {
+					return false, err
+				}
+				if !cont {
+					return false, nil
+				}
+				continue
+			}
+			info, err := e.Info()
+			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			files++
+			format := Format(e.Name())
+			kind := Kind(format)
+			if wantKind != "" && kind != wantKind {
+				continue
+			}
+			if seen < offset {
+				seen++
+				continue
+			}
+			if len(page) < limit {
+				page = append(page, FileEntry{
+					ID:     childRel,
+					Name:   e.Name(),
+					Abs:    childAbs,
+					Size:   info.Size(),
+					Format: format,
+					Kind:   kind,
+				})
+				seen++
+				continue
+			}
+			hasMore = true
+			return false, nil
+		}
+		return true, nil
+	}
+
+	entries := preloaded
+	if entries == nil {
+		var err error
+		entries, err = visibleEntries(abs)
+		if err != nil {
+			return nil, false, false, err
+		}
+	}
+	if _, err := walk(abs, relForID, entries); err != nil {
+		return nil, false, false, err
+	}
+	return page, hasMore, truncated, nil
+}
 
 // collectFiles walks a project directory recursively within budget. Both
 // project layouts land here: downloaded projects keep payloads in files/ and

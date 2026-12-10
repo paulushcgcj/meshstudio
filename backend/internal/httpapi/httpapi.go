@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -152,7 +153,7 @@ func (s *server) handleMeta(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleFiles(w http.ResponseWriter, r *http.Request) {
-	if err := checkParams(r, "path", "kind"); err != nil {
+	if err := checkParams(r, "path", "kind", "limit", "cursor"); err != nil {
 		s.writeError(w, err, "", "")
 		return
 	}
@@ -161,12 +162,30 @@ func (s *server) handleFiles(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, err, "", "")
 		return
 	}
-	files, err := s.repo.Files(r.Context(), rel, r.URL.Query().Get("kind"))
+	limit := 200
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 || v > 500 {
+			s.writeError(w, invalidQueryf("limit must be an integer between 1 and 500, got %q", raw), "", "")
+			return
+		}
+		limit = v
+	}
+	offset := 0
+	if raw := r.URL.Query().Get("cursor"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 0 {
+			s.writeError(w, invalidQueryf("cursor must be a non-negative integer, got %q", raw), "", "")
+			return
+		}
+		offset = v
+	}
+	page, err := s.repo.FilesPage(r.Context(), rel, r.URL.Query().Get("kind"), offset, limit)
 	if err != nil {
 		s.writeError(w, err, "project_not_found", "Project not found")
 		return
 	}
-	if err := writeJSON(w, http.StatusOK, files); err != nil {
+	if err := writeJSON(w, http.StatusOK, page); err != nil {
 		s.writeError(w, err, "", "")
 	}
 }

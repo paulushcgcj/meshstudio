@@ -555,3 +555,111 @@ func TestTopLevelCount(t *testing.T) {
 		t.Errorf("TopLevelCount = %d, want 5", n)
 	}
 }
+
+func TestFilesPage(t *testing.T) {
+	repo, _ := newStandardRepo(t)
+	ctx := context.Background()
+
+	// Notepad has 7 files total; limit 3 should paginate.
+	page1, err := repo.FilesPage(ctx, testtree.NotepadRel, "all", 0, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page1.Items) != 3 {
+		t.Fatalf("page1 items = %d, want 3", len(page1.Items))
+	}
+	if page1.NextCursor == nil || *page1.NextCursor != "3" {
+		t.Fatalf("page1 nextCursor = %v, want 3", page1.NextCursor)
+	}
+	if page1.Total != nil {
+		t.Fatalf("page1 total = %v, want nil", *page1.Total)
+	}
+	if page1.Truncated {
+		t.Fatal("page1 truncated = true")
+	}
+	// Enrichment is present on the page.
+	byID := map[string]ProjectFile{}
+	for _, f := range page1.Items {
+		byID[f.ID] = f
+	}
+	if stl, ok := byID["files/model.stl"]; !ok || stl.TriangleCount == nil || *stl.TriangleCount != 2 {
+		t.Fatalf("paged stl = %+v", byID["files/model.stl"])
+	}
+
+	page2, err := repo.FilesPage(ctx, testtree.NotepadRel, "all", 3, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page2.Items) != 3 {
+		t.Fatalf("page2 items = %d, want 3", len(page2.Items))
+	}
+	if page2.NextCursor == nil || *page2.NextCursor != "6" {
+		t.Fatalf("page2 nextCursor = %v, want 6", page2.NextCursor)
+	}
+
+	page3, err := repo.FilesPage(ctx, testtree.NotepadRel, "all", 6, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page3.Items) != 1 {
+		t.Fatalf("page3 items = %d, want 1", len(page3.Items))
+	}
+	if page3.NextCursor != nil {
+		t.Fatalf("page3 nextCursor = %v, want nil", *page3.NextCursor)
+	}
+
+	// Combined pages equal full listing in the same order.
+	full, err := repo.Files(ctx, testtree.NotepadRel, "all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gotIDs, wantIDs []string
+	for _, f := range full {
+		wantIDs = append(wantIDs, f.ID)
+	}
+	for _, p := range []*FileListing{page1, page2, page3} {
+		for _, f := range p.Items {
+			gotIDs = append(gotIDs, f.ID)
+		}
+	}
+	if strings.Join(gotIDs, ",") != strings.Join(wantIDs, ",") {
+		t.Fatalf("paged ids = %v, want %v", gotIDs, wantIDs)
+	}
+
+	// Offset beyond end.
+	empty, err := repo.FilesPage(ctx, testtree.NotepadRel, "all", 100, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(empty.Items) != 0 || empty.NextCursor != nil || empty.Truncated {
+		t.Fatalf("empty page = %+v", empty)
+	}
+}
+
+func TestFilesPageKindFilter(t *testing.T) {
+	repo, _ := newStandardRepo(t)
+	ctx := context.Background()
+
+	page1, err := repo.FilesPage(ctx, testtree.NotepadRel, "3d", 0, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page1.Items) != 2 {
+		t.Fatalf("items = %d, want 2", len(page1.Items))
+	}
+	if page1.NextCursor == nil || *page1.NextCursor != "2" {
+		t.Fatalf("nextCursor = %v, want 2", page1.NextCursor)
+	}
+	for _, f := range page1.Items {
+		if f.Kind != KindModel {
+			t.Fatalf("kind filter leaked %+v", f)
+		}
+	}
+	page2, err := repo.FilesPage(ctx, testtree.NotepadRel, "3d", 2, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page2.Items) != 1 || page2.NextCursor != nil {
+		t.Fatalf("page2 = items:%d next:%v", len(page2.Items), page2.NextCursor)
+	}
+}

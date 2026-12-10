@@ -255,12 +255,21 @@ func TestFilesEndpoint(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
-	var files []library.ProjectFile
-	if err := json.Unmarshal(rec.Body.Bytes(), &files); err != nil {
+	var page library.FileListing
+	if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
 		t.Fatal(err)
 	}
+	if page.Total != nil {
+		t.Fatalf("total = %v, want nil", *page.Total)
+	}
+	if page.Truncated {
+		t.Fatal("truncated = true")
+	}
+	if page.NextCursor != nil {
+		t.Fatalf("nextCursor = %v, want nil for small project", *page.NextCursor)
+	}
 	byID := map[string]library.ProjectFile{}
-	for _, f := range files {
+	for _, f := range page.Items {
 		byID[f.ID] = f
 	}
 	stl := byID["files/model.stl"]
@@ -279,12 +288,12 @@ func TestFilesEndpoint(t *testing.T) {
 	}
 
 	recKind := get(t, h, target+"&kind=3d")
-	var models []library.ProjectFile
-	if err := json.Unmarshal(recKind.Body.Bytes(), &models); err != nil {
+	var modelsPage library.FileListing
+	if err := json.Unmarshal(recKind.Body.Bytes(), &modelsPage); err != nil {
 		t.Fatal(err)
 	}
-	if len(models) != 3 {
-		t.Errorf("kind=3d = %d files, want 3", len(models))
+	if len(modelsPage.Items) != 3 {
+		t.Errorf("kind=3d = %d files, want 3", len(modelsPage.Items))
 	}
 	recBad := get(t, h, target+"&kind=video")
 	if p := decodeProblem(t, recBad); recBad.Code != http.StatusBadRequest || p.Code != "invalid_query" {
@@ -293,6 +302,77 @@ func TestFilesEndpoint(t *testing.T) {
 	recNotProj := get(t, h, "/api/v1/project/files?"+q(map[string]string{"path": "Household"}))
 	if p := decodeProblem(t, recNotProj); recNotProj.Code != http.StatusNotFound || p.Code != "project_not_found" {
 		t.Errorf("files on category = %d %q", recNotProj.Code, p.Code)
+	}
+}
+
+func TestFilesEndpointPagination(t *testing.T) {
+	h, _ := newTestRouter(t, "")
+	base := "/api/v1/project/files?" + q(map[string]string{"path": testtree.NotepadRel})
+
+	rec1 := get(t, h, base+"&limit=3")
+	if rec1.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rec1.Code, rec1.Body.String())
+	}
+	var page1 library.FileListing
+	if err := json.Unmarshal(rec1.Body.Bytes(), &page1); err != nil {
+		t.Fatal(err)
+	}
+	if len(page1.Items) != 3 {
+		t.Fatalf("page1 items = %d, want 3", len(page1.Items))
+	}
+	if page1.NextCursor == nil || *page1.NextCursor != "3" {
+		t.Fatalf("page1 nextCursor = %v, want 3", page1.NextCursor)
+	}
+	if page1.Total != nil || page1.Truncated {
+		t.Fatalf("page1 total/truncated = %v/%v", page1.Total, page1.Truncated)
+	}
+
+	rec2 := get(t, h, base+"&limit=3&cursor="+url.QueryEscape(*page1.NextCursor))
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rec2.Code, rec2.Body.String())
+	}
+	var page2 library.FileListing
+	if err := json.Unmarshal(rec2.Body.Bytes(), &page2); err != nil {
+		t.Fatal(err)
+	}
+	if len(page2.Items) != 3 {
+		t.Fatalf("page2 items = %d, want 3", len(page2.Items))
+	}
+	if page2.NextCursor == nil || *page2.NextCursor != "6" {
+		t.Fatalf("page2 nextCursor = %v, want 6", page2.NextCursor)
+	}
+
+	rec3 := get(t, h, base+"&limit=3&cursor=6")
+	if rec3.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rec3.Code, rec3.Body.String())
+	}
+	var page3 library.FileListing
+	if err := json.Unmarshal(rec3.Body.Bytes(), &page3); err != nil {
+		t.Fatal(err)
+	}
+	if len(page3.Items) != 1 {
+		t.Fatalf("page3 items = %d, want 1", len(page3.Items))
+	}
+	if page3.NextCursor != nil {
+		t.Fatalf("page3 nextCursor = %v, want nil", *page3.NextCursor)
+	}
+
+	// Invalid cursor / limit.
+	for _, target := range []string{
+		base + "&cursor=not-a-number",
+		base + "&cursor=-1",
+		base + "&limit=0",
+		base + "&limit=501",
+		base + "&limit=abc",
+	} {
+		rec := get(t, h, target)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s status = %d, want 400", target, rec.Code)
+		}
+		p := decodeProblem(t, rec)
+		if p.Code != "invalid_query" {
+			t.Fatalf("%s code = %q, want invalid_query", target, p.Code)
+		}
 	}
 }
 
