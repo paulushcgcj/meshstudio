@@ -126,22 +126,20 @@ export function useStlModels(
             geometry.dispose()
             return
           }
+          if (controllersRef.current.get(file.id) !== controller) {
+            geometry.dispose()
+            return
+          }
           setStates((prev) => {
-            if (controllersRef.current.get(file.id) !== controller) {
-              geometry.dispose()
-              return prev
-            }
             const old = prev[file.id]
             if (old?.status === 'ready' && old.geometry !== geometry) old.geometry.dispose()
             return { ...prev, [file.id]: { status: 'ready', geometry } }
           })
         } catch (error) {
           if (controller.signal.aborted) return
+          if (controllersRef.current.get(file.id) !== controller) return
           const message = error instanceof Error ? error.message : 'Failed to load STL model.'
-          setStates((prev) => {
-            if (controllersRef.current.get(file.id) !== controller) return prev
-            return { ...prev, [file.id]: { status: 'error', message } }
-          })
+          setStates((prev) => ({ ...prev, [file.id]: { status: 'error', message } }))
         } finally {
           if (controllersRef.current.get(file.id) === controller) {
             controllersRef.current.delete(file.id)
