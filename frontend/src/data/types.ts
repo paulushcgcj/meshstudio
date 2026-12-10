@@ -109,7 +109,7 @@ export interface ProjectFilesPage {
   readonly truncated: boolean
 }
 
-/** Project folder as listed in the directory tree. */
+/** One project folder as listed in the directory tree. */
 export interface ProjectSummary {
   readonly designId: string
   readonly title: string
@@ -161,6 +161,20 @@ export interface FolderNode {
   readonly path: readonly string[]
   readonly categories: readonly CategoryNode[]
   readonly projects: readonly ProjectSummary[]
+}
+
+/** One library-wide search hit: a fully summarised project or a plain category. */
+export interface LibrarySearchResult {
+  readonly kind: 'project' | 'category'
+  readonly name: string
+  readonly path: ProjectAddress
+  readonly project?: ProjectSummary
+}
+
+/** Bounded search listing; `truncated` is true when the walk budget or match limit ran out. */
+export interface LibrarySearchPage {
+  readonly items: readonly LibrarySearchResult[]
+  readonly truncated: boolean
 }
 
 /** Placement of one part within a named arrangement. */

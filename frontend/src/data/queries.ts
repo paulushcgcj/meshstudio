@@ -83,6 +83,22 @@ export function assemblyOptions(address: ProjectAddress, enabled = true) {
   })
 }
 
+export const searchQueryKey = (term: string) => ['search', term] as const
+
+/**
+ * Library-wide folder search. Only runs for terms of at least two characters; the caller is
+ * expected to hand it an already-debounced term.
+ */
+export function searchOptions(term: string) {
+  const key = term.trim().toLowerCase()
+  return queryOptions({
+    queryKey: searchQueryKey(key),
+    queryFn: ({ signal }) => repository.search(key, signal),
+    enabled: key.length >= 2,
+    staleTime: 60_000,
+  })
+}
+
 /** Root folder listing. The screen browses children by following each node's own path. */
 export function useFolder(path: ProjectAddress = '') {
   return useQuery(folderOptions(path))
@@ -111,6 +127,11 @@ export function useAssembly(address: ProjectAddress) {
   return useQuery(assemblyOptions(address, Boolean(address)))
 }
 
+/** Library-wide matches for a (debounced) term; disabled below two characters. */
+export function useLibrarySearch(term: string) {
+  return useQuery(searchOptions(term))
+}
+
 /** Narrowed view of a query result a screen can switch on without repeating the union. */
 export type QueryResult<T> =
   | { readonly status: 'pending' }
@@ -127,4 +148,4 @@ export function describeResult<T>(query: {
   return { status: 'success', data: query.data as T }
 }
 
-export type { AssemblyPlan, FolderNode, ProjectFile, ProjectFilesPage, ProjectMeta, ProjectSummary }
+export type { AssemblyPlan, FolderNode, LibrarySearchPage, LibrarySearchResult, ProjectFile, ProjectFilesPage, ProjectMeta, ProjectSummary }

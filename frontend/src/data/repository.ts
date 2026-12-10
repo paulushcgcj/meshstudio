@@ -17,6 +17,8 @@ import type {
   AssemblyPlan,
   CategoryNode,
   FolderNode,
+  LibrarySearchPage,
+  LibrarySearchResult,
   ProjectAddress,
   ProjectFile,
   ProjectFilesPage,
@@ -59,6 +61,8 @@ export interface MeshRepository {
   getInfoMd(address: ProjectAddress, signal?: AbortSignal): Promise<string>
   /** Declared assembly, or `assembly_not_found`. */
   getAssembly(address: ProjectAddress, signal?: AbortSignal): Promise<AssemblyPlan>
+  /** Library-wide folder-name search, bounded by the backend walk budget. */
+  search(term: string, signal?: AbortSignal, limit?: number): Promise<LibrarySearchPage>
   /** URL for streaming one file's bytes, used by an STL loader. */
   assetUrl(address: ProjectAddress, fileId: string): string
 }
@@ -231,6 +235,32 @@ function normalizeRenderable(file: ProjectFile): ProjectFile {
   return file.renderable === renderable ? file : { ...file, renderable }
 }
 
+/**
+ * Library-wide name match over the fixture tree. Mirrors the service: categories and projects by
+ * case-insensitive substring, projects first, bounded by the same default limit.
+ */
+function fixtureSearch(term: string, limit: number): LibrarySearchPage {
+  const needle = term.trim().toLowerCase()
+  const items: LibrarySearchResult[] = []
+  if (needle.length < 2) return { items, truncated: false }
+
+  const projects: LibrarySearchResult[] = []
+  for (const [key, summary] of summaryByPath) {
+    if (summary.title.toLowerCase().includes(needle)) {
+      projects.push({ kind: 'project', name: summary.title, path: key, project: summary })
+    }
+  }
+  const categories: LibrarySearchResult[] = []
+  for (const [key, category] of categoryByPath) {
+    if (key !== '' && category.name.toLowerCase().includes(needle)) {
+      categories.push({ kind: 'category', name: category.name, path: key })
+    }
+  }
+
+  const combined = [...projects, ...categories]
+  return { items: combined.slice(0, limit), truncated: combined.length > limit }
+}
+
 export const fixtureRepository: MeshRepository = {
   getFolder: (path) => defer(() => fixtureFolder(path)),
   getProject: (address) => defer(() => requireSummary(address)),
@@ -267,6 +297,7 @@ export const fixtureRepository: MeshRepository = {
       }
       return fixtures.assemblyPlan
     }),
+  search: (term, _signal, limit) => defer(() => fixtureSearch(term, limit ?? 10)),
   assetUrl: (address, fileId) =>
     `/api/v1/project/asset?path=${encodeURIComponent(address)}&file=${encodeURIComponent(fileId)}`,
 }
@@ -424,6 +455,13 @@ export function createHttpRepository(base = ''): MeshRepository {
     },
     getAssembly: (address, signal) =>
       get<AssemblyPlan>('/api/v1/project/assembly', { path: at(address) }, 'assembly_not_found', signal),
+    search: (term, signal, limit) =>
+      get<{ items?: readonly LibrarySearchResult[]; truncated?: boolean }>(
+        '/api/v1/search',
+        { q: term, limit: limit === undefined ? undefined : String(limit) },
+        'invalid_query',
+        signal,
+      ).then((page) => ({ items: page.items ?? [], truncated: page.truncated ?? false })),
     assetUrl: (address, fileId) =>
       `${base}/api/v1/project/asset?path=${encodeURIComponent(at(address))}&file=${encodeURIComponent(fileId)}`,
   }

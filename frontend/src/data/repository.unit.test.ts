@@ -175,6 +175,18 @@ describe('fixtureRepository', () => {
     expect(url).toContain(encodeURIComponent(FEATURED))
     expect(url).toContain(encodeURIComponent('files/Notebook v1.3mf'))
   })
+
+  it('searches the whole fixture tree, projects before categories', async () => {
+    const page = await fixtureRepository.search('hueforge')
+
+    expect(page.items.length).toBeGreaterThan(0)
+    expect(page.items[0].kind).toBe('project')
+    expect(page.items[0].path.startsWith('/')).toBe(true)
+
+    // Too-short terms behave like the service: no request-time error, just no search.
+    const short = await fixtureRepository.search('h')
+    expect(short.items).toEqual([])
+  })
 })
 
 describe('httpRepository', () => {
@@ -228,6 +240,30 @@ describe('httpRepository', () => {
     expect(page.items.map((f) => f.kind)).toEqual(['model', 'model'])
     expect(page.items.map((f) => f.renderable)).toEqual([true, false])
     expect(page.nextCursor).toBeNull()
+  })
+
+  it('requests library search with the encoded term and normalizes the listing', async () => {
+    const calls = stubFetch({
+      items: [{ kind: 'category', name: 'Saturnine things', path: '/Warhammer/Saturnine things' }],
+      truncated: true,
+    })
+
+    const page = await createHttpRepository('').search('saturnine')
+
+    expect(calls[0]).toContain('/api/v1/search?')
+    expect(calls[0]).toContain('q=saturnine')
+    expect(page.items).toEqual([
+      { kind: 'category', name: 'Saturnine things', path: '/Warhammer/Saturnine things' },
+    ])
+    expect(page.truncated).toBe(true)
+  })
+
+  it('treats a missing items array as empty', async () => {
+    stubFetch({})
+
+    const page = await createHttpRepository('').search('anything', undefined, 5)
+
+    expect(page).toEqual({ items: [], truncated: false })
   })
 
   it('sends limit and cursor when requesting a files page', async () => {

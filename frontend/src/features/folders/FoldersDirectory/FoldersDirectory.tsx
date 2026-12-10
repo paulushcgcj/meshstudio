@@ -1,5 +1,5 @@
 import type { FC } from 'react'
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { BrandMark } from '../../../components/ui/BrandMark'
 import { Icon } from '../../../components/ui/Icon'
@@ -7,8 +7,8 @@ import { PanelRail } from '../../../components/ui/PanelRail'
 import { PillToggleGroup } from '../../../components/ui/PillToggleGroup'
 import { StatGrid } from '../../../components/ui/StatGrid'
 import { cx } from '../../../lib/cx'
-import { useFolder } from '../../../data/queries'
-import type { CategoryNode, FolderNode, ProjectSummary } from '../../../data/types'
+import { useFolder, useLibrarySearch } from '../../../data/queries'
+import type { CategoryNode, FolderNode, LibrarySearchResult, ProjectSummary } from '../../../data/types'
 
 /**
  * Project Folders Directory.
@@ -291,6 +291,12 @@ export const FoldersDirectory: FC<FoldersDirectoryProps> = ({ rootName }) => {
 
   const term = query.trim().toLowerCase()
 
+  // The box filters the CURRENT level instantly (source behaviour); the deferred copy drives the
+  // library-wide search so typing does not stampede the service.
+  const deferredTerm = useDeferredValue(term)
+  const librarySearch = useLibrarySearch(deferredTerm)
+  const showLibraryMatches = deferredTerm.length >= 2
+
   const visibleCategories = useMemo(() => {
     if (typeFilter === 'project') return []
     return node.categories.filter((category) => !term || category.name.toLowerCase().includes(term))
@@ -313,6 +319,23 @@ export const FoldersDirectory: FC<FoldersDirectoryProps> = ({ rootName }) => {
     setTrail((prev) => [...prev, category])
     setQuery('')
   }
+
+  /** Jump straight to a deep category from search: rebuild the trail from its path segments. */
+  const openTrail = (address: string): void => {
+    const segments = address.split('/').filter(Boolean)
+    const nodes: CategoryNode[] = segments.map((name, index) => ({
+      id: `/${segments.slice(0, index + 1).join('/')}`,
+      name,
+      path: `/${segments.slice(0, index + 1).join('/')}`,
+      subcategoryCount: 0,
+      projectCount: 0,
+      children: { categories: [], projects: [] },
+    }))
+    setTrail(nodes)
+    setQuery('')
+  }
+
+  const libraryMatches = useMemo(() => librarySearch.data?.items ?? [], [librarySearch.data])
 
   const navigateTrail = (index: number): void => {
     setTrail(index === -1 ? [] : (prev) => prev.slice(0, index + 1))
@@ -438,6 +461,45 @@ export const FoldersDirectory: FC<FoldersDirectoryProps> = ({ rootName }) => {
 
       <main className="pt-20 pb-16 pl-80 pr-viewport-inset">
         <div className="max-w-5xl mx-auto flex flex-col gap-gutter-xl">
+          {showLibraryMatches ? (
+            <section aria-labelledby="library-matches-heading" className="flex flex-col gap-gutter-md">
+              <div className="flex items-center justify-between">
+                <h2 id="library-matches-heading" className="font-headline text-title-md text-light-on-surface">
+                  Matches across the library
+                </h2>
+                <span className="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">
+                  {librarySearch.isPending && !librarySearch.data
+                    ? 'searching…'
+                    : `${libraryMatches.length} result${libraryMatches.length === 1 ? '' : 's'}`}
+                </span>
+              </div>
+              {librarySearch.status === 'error' ? (
+                <p role="alert" className="font-body text-body-md text-light-on-surface-variant">
+                  Search is unavailable right now — the level filter below still works.
+                </p>
+              ) : libraryMatches.length === 0 && !librarySearch.isPending ? (
+                <p className="font-body text-body-md text-light-on-surface-variant">
+                  Nothing named “{deferredTerm}” in any folder.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-gutter-sm" role="list">
+                  {libraryMatches.map((match) => (
+                    <SearchResultRow
+                      key={`${match.kind}:${match.path}`}
+                      match={match}
+                      onOpenCategory={() => openTrail(match.path)}
+                    />
+                  ))}
+                </ul>
+              )}
+              {librarySearch.data?.truncated ? (
+                <p className="font-mono text-mono-xs text-light-on-surface-variant">
+                  The search walked as far as its budget allows — refine the term for deeper hits.
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+
           {visibleCategories.length > 0 ? (
             <section aria-labelledby="categories-heading" className="flex flex-col gap-gutter-md">
               <div className="flex items-center justify-between">
@@ -494,7 +556,7 @@ export const FoldersDirectory: FC<FoldersDirectoryProps> = ({ rootName }) => {
               <Icon name="hourglass_top" className="text-[18px] text-light-primary" />
               <span className="font-body text-body-md">Loading folders…</span>
             </div>
-          ) : visibleCategories.length === 0 && visibleProjects.length === 0 ? (
+          ) : visibleCategories.length === 0 && visibleProjects.length === 0 && libraryMatches.length === 0 ? (
             <div className="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl text-center">
               <p className="font-body text-body-md text-light-on-surface-variant">
                 No category or project folders match the current filter.
@@ -504,6 +566,80 @@ export const FoldersDirectory: FC<FoldersDirectoryProps> = ({ rootName }) => {
         </div>
       </main>
     </div>
+  )
+}
+
+/** One library-wide search hit: projects link to the viewer, categories jump the trail. */
+const SearchResultRow: FC<{ match: LibrarySearchResult; onOpenCategory: () => void }> = ({
+  match,
+  onOpenCategory,
+}) => {
+  const crumb = match.path.split('/').filter(Boolean)
+  const inner = (
+    <span className="flex items-center gap-gutter-md min-w-0">
+      <span
+        className={cx(
+          'inline-flex items-center justify-center w-10 h-10 rounded-md shrink-0 border',
+          match.kind === 'project'
+            ? 'bg-light-primary-container/10 border-light-primary/20 text-light-primary'
+            : 'bg-light-surface-container-low border-light-outline-variant text-light-secondary',
+        )}
+      >
+        <Icon name={match.kind === 'project' ? 'view_in_ar' : 'folder'} className="text-[18px]" />
+      </span>
+      <span className="flex flex-col min-w-0">
+        <span className="font-headline text-title-sm text-light-on-surface truncate">
+          {crumb.length > 0 ? crumb[crumb.length - 1] : match.name}
+        </span>
+        <span className="font-mono text-mono-xs text-light-on-surface-variant truncate">{match.path}</span>
+      </span>
+    </span>
+  )
+
+  if (match.kind === 'category') {
+    return (
+      <li>
+        <button
+          type="button"
+          onClick={onOpenCategory}
+          className="w-full flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant text-left hover:bg-light-surface-container transition-colors duration-state-change"
+        >
+          {inner}
+          <Icon name="chevron_right" className="text-[20px] text-light-on-surface-variant shrink-0" />
+        </button>
+      </li>
+    )
+  }
+
+  return (
+    <li className="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant">
+      <Link
+        to="/viewer"
+        search={{ project: match.path }}
+        className="flex items-center gap-gutter-md min-w-0 hover:opacity-80 transition-opacity duration-state-change"
+      >
+        {inner}
+      </Link>
+      <span className="flex items-center gap-gutter-sm shrink-0">
+        <button
+          type="button"
+          onClick={onOpenCategory}
+          aria-label={`Open ${match.path} in the folder browser`}
+          title="Open in folder browser"
+          className="inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change"
+        >
+          <Icon name="folder_open" className="text-[16px]" />
+        </button>
+        <Link
+          to="/viewer"
+          search={{ project: match.path }}
+          className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change"
+        >
+          <Icon name="view_in_ar" className="text-[16px]" />
+          Open 3D
+        </Link>
+      </span>
+    </li>
   )
 }
 

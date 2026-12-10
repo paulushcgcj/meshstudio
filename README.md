@@ -45,7 +45,8 @@ It puts the library in the browser and treats the models as the interface.
 
 **Browse by meaning, not by path.** A folder tree of categories and projects with the useful metadata
 already visible — file counts, total size, author, platform, last touched. Search across titles,
-authors and tags. Filter to categories only, or to one platform.
+authors and tags within a folder, plus a library-wide search that finds any folder by name wherever it
+lives in the tree. Filter to categories only, or to one platform.
 
 **Look at the model.** Geometry renders in the viewport. Orbit it, zoom, switch to wireframe to see
 wall structure, rotate on any axis, and select several files at once to compare them or move them

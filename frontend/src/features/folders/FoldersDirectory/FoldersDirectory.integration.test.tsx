@@ -11,7 +11,7 @@
  * library, not hand-written fixtures, so shape drift between server and client fails this test.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { FoldersDirectory } from './FoldersDirectory'
 import { RouterContextProvider } from '@tanstack/react-router'
@@ -78,12 +78,44 @@ const LIVE_ANIMES = {
   projects: [],
 }
 
+/** Verbatim `GET /api/v1/search?q=kamehameha` shape from the Go service. */
+const LIVE_SEARCH = {
+  items: [
+    {
+      kind: 'project',
+      name: 'Goku kamehameha',
+      path: '/Animes/Dragon Ball/Goku kamehameha',
+      project: {
+        designId: 'Goku kamehameha',
+        title: 'Goku kamehameha',
+        path: '/Animes/Dragon Ball/Goku kamehameha',
+        platform: 'local-cad',
+        status: 'inbox',
+        author: '',
+        updated: '2026-11-24',
+        fileCount: 1,
+        stlCount: 1,
+        sizeMB: 0.2,
+        sizeBytes: 200000,
+        tags: [],
+        hasInfoMd: false,
+        featured: false,
+      },
+    },
+  ],
+  truncated: false,
+}
+
 function installFetch() {
   const seen: string[] = []
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     seen.push(url)
-    const body = url.includes('path=%2FAnimes') ? LIVE_ANIMES : LIVE_FOLDERS
+    const body = url.includes('/api/v1/search')
+      ? LIVE_SEARCH
+      : url.includes('path=%2FAnimes')
+        ? LIVE_ANIMES
+        : LIVE_FOLDERS
     return {
       ok: true,
       status: 200,
@@ -183,5 +215,36 @@ describe('FoldersDirectory over the http repository', () => {
     // hasInfoMd: false must suppress the info.md action but keep the viewer link.
     expect(card?.querySelector('a[href*="/info"]')).toBeNull()
     expect(card?.querySelector('a[href*="/viewer"]')).not.toBeNull()
+  })
+})
+
+describe('FoldersDirectory library-wide search', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_BASE_URL', '/')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+    vi.resetModules()
+  })
+
+  it('renders cross-folder matches from the search endpoint', async () => {
+    const seen = installFetch()
+    await loadFreshRepository()
+
+    const { FoldersDirectory: Screen } = await import('./FoldersDirectory')
+    renderScreen(Screen)
+
+    const input = await screen.findByRole('searchbox', { name: /Filter folders/ })
+    fireEvent.change(input, { target: { value: 'kamehameha' } })
+
+    const heading = await screen.findByRole('heading', { name: 'Matches across the library' })
+    expect(heading).toBeInTheDocument()
+    // The hit links straight into the viewer with its real library path.
+    const link = await screen.findByRole('link', { name: /Open 3D/ })
+    expect(link.getAttribute('href')).toContain('project=')
+    expect(link.getAttribute('href')).toContain('Goku')
+    expect(seen.some((url) => url.includes('/api/v1/search?q=kamehameha'))).toBe(true)
   })
 })
