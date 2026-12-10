@@ -42,8 +42,8 @@ export default defineConfig({
   // the bundler forwards to the Go service. Chosen over CORS so there are no preflights, the URL is
   // identical in dev and production, and MESHSTUDIO_CORS_ORIGIN can stay unset.
   // Override the target with MESHSTUDIO_PROXY_TARGET when the service listens elsewhere.
-  server: { host: true, proxy },
-  preview: { host: true, proxy },
+  server: { host: true, allowedHosts: true, proxy },
+  preview: { host: true, allowedHosts: true, proxy },
   plugins: [
     // Must precede react() or route generation and code splitting fail silently.
     tanstackRouter({
