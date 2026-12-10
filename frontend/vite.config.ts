@@ -34,10 +34,6 @@ const proxy: Record<string, ProxyOptions> = {
 
 // https://vite.dev/config/
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
   // Same-origin API for both `vite dev` and `vite preview`: the frontend requests /api/v1/... and
   // the bundler forwards to the Go service. Chosen over CORS so there are no preflights, the URL is
   // identical in dev and production, and MESHSTUDIO_CORS_ORIGIN can stay unset.
