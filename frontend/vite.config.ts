@@ -67,6 +67,18 @@ export default defineConfig({
           restoreMocks: true,
         },
       },
+      {
+        // Rendered-data-path tests: same jsdom harness, but named and run separately so a failure
+        // here reads as an integration break rather than a broken unit.
+        test: {
+          name: 'integration',
+          environment: 'jsdom',
+          setupFiles: ['./src/test/setup.ts'],
+          include: ['src/**/*.integration.test.{ts,tsx}'],
+          clearMocks: true,
+          restoreMocks: true,
+        },
+      },
     ],
     coverage: {
       provider: 'v8',
