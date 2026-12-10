@@ -74,6 +74,16 @@ function AssemblyRoute() {
   )
   const derived = useMemo(() => partsFromFiles(allFiles), [allFiles])
 
+
+  if (!address) {
+    return (
+      <ScreenFallback
+        state="error"
+        backHref="/folders"
+        message="No project selected. Open a project from the folders screen."
+      />
+    )
+  }
   if (meta.error || files.error) {
     return (
       <ScreenFallback

@@ -24,6 +24,16 @@ function ViewerRoute() {
   const files = useProjectFiles(address)
   const meta = useProjectMeta(address)
 
+
+  if (!address) {
+    return (
+      <ScreenFallback
+        state="error"
+        backHref="/folders"
+        message="No project selected. Open a project from the folders screen."
+      />
+    )
+  }
   if (files.error || meta.error) {
     const error = files.error ?? meta.error
     return (

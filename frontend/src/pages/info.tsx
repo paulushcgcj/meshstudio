@@ -22,6 +22,16 @@ function InfoRoute() {
   const infoMd = useInfoMd(address)
   const meta = useProjectMeta(address)
 
+
+  if (!address) {
+    return (
+      <ScreenFallback
+        state="error"
+        backHref="/folders"
+        message="No project selected. Open a project from the folders screen."
+      />
+    )
+  }
   if (infoMd.error || meta.error) {
     const missing = infoMd.error instanceof Error && infoMd.error.name === 'NotFoundError'
     return (

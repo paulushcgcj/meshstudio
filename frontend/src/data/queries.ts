@@ -37,44 +37,49 @@ export function folderOptions(path: ProjectAddress = '') {
   })
 }
 
-export function projectOptions(address: ProjectAddress) {
+export function projectOptions(address: ProjectAddress, enabled = true) {
   return queryOptions({
     queryKey: queryKeys.project(address),
     queryFn: ({ signal }) => repository.getProject(address, signal),
+    enabled,
   })
 }
 
-export function projectMetaOptions(address: ProjectAddress) {
+export function projectMetaOptions(address: ProjectAddress, enabled = true) {
   return queryOptions({
     queryKey: queryKeys.projectMeta(address),
     queryFn: ({ signal }) => repository.getProjectMeta(address, signal),
+    enabled,
   })
 }
 
-export function filesInfiniteOptions(address: ProjectAddress) {
+export function filesInfiniteOptions(address: ProjectAddress, enabled = true) {
   return infiniteQueryOptions({
     queryKey: queryKeys.files(address),
     queryFn: ({ signal, pageParam }) =>
       repository.getFiles(address, signal, { cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled,
   })
 }
 
 // Back-compat name used internally before pagination.
 export const filesOptions = filesInfiniteOptions
 
-export function infoMdOptions(address: ProjectAddress) {
+export function infoMdOptions(address: ProjectAddress, enabled = true) {
   return queryOptions({
     queryKey: queryKeys.infoMd(address),
     queryFn: ({ signal }) => repository.getInfoMd(address, signal),
+    enabled,
   })
 }
 
-export function assemblyOptions(address: ProjectAddress) {
+export function assemblyOptions(address: ProjectAddress, enabled = true) {
   return queryOptions({
     queryKey: queryKeys.assembly(address),
     queryFn: ({ signal }) => repository.getAssembly(address, signal),
+    enabled,
   })
 }
 
@@ -85,25 +90,25 @@ export function useFolder(path: ProjectAddress = '') {
 
 /** Project summary for one library path. */
 export function useProject(address: ProjectAddress) {
-  return useQuery(projectOptions(address))
+  return useQuery(projectOptions(address, Boolean(address)))
 }
 
 /** Breadcrumb metadata; screens fall back to the summary while it is in flight. */
 export function useProjectMeta(address: ProjectAddress) {
-  return useQuery(projectMetaOptions(address))
+  return useQuery(projectMetaOptions(address, Boolean(address)))
 }
 
 /** Paginated file list the viewer overlays selection state on. */
 export function useProjectFiles(address: ProjectAddress) {
-  return useInfiniteQuery(filesInfiniteOptions(address))
+  return useInfiniteQuery(filesInfiniteOptions(address, Boolean(address)))
 }
 
 export function useInfoMd(address: ProjectAddress) {
-  return useQuery(infoMdOptions(address))
+  return useQuery(infoMdOptions(address, Boolean(address)))
 }
 
 export function useAssembly(address: ProjectAddress) {
-  return useQuery(assemblyOptions(address))
+  return useQuery(assemblyOptions(address, Boolean(address)))
 }
 
 /** Narrowed view of a query result a screen can switch on without repeating the union. */

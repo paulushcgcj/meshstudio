@@ -16,18 +16,15 @@ export interface ProjectSearch {
   readonly project: ProjectAddress
 }
 
-/** Sample project the fixture library is built around, used when the parameter is absent. */
-const DEFAULT_PROJECT: ProjectAddress = '/3d-printing/makerworld/3381811'
-
 /**
- * Tolerant validator: a missing, blank or non-string `project` falls back to the sample folder rather
- * than throwing, so a hand-edited URL still renders a screen.
+ * Tolerant validator: a missing, blank or non-string `project` returns an empty address so the
+ * screen can prompt the user to pick a project instead of fetching a non-existent default.
  */
 export function validateProjectSearch(search: Record<string, unknown>): ProjectSearch {
   const raw = search.project
-  const project = typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : DEFAULT_PROJECT
+  const project = typeof raw === 'string' ? raw.trim() : ''
   return { project }
 }
 
-/** The default address, for links built before a listing has loaded. */
-export const defaultProjectAddress = DEFAULT_PROJECT
+/** Empty when no project is selected. */
+export const defaultProjectAddress: ProjectAddress = ''
