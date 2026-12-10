@@ -291,6 +291,7 @@ describe('format helpers', () => {
     ['part.3mf', '3mf'],
     ['preview.glb', 'glb'],
     ['thing.obj', 'obj'],
+    ['sculpt.blend', 'blend'],
     ['notes.txt', 'txt'],
     ['no-extension', 'unknown'],
     ['UPPER.STL', 'stl'],
@@ -304,6 +305,7 @@ describe('format helpers', () => {
     expect(kindFromFormat('md')).toBe('document')
     expect(kindFromFormat('stl')).toBe('model')
     expect(kindFromFormat('3mf')).toBe('model')
+    expect(kindFromFormat('blend')).toBe('model')
   })
 
   it('reports decimal megabytes as the screens display them', () => {

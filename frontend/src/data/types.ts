@@ -18,6 +18,7 @@ export type MeshFormat =
   | 'chitubox'
   | 'lys'
   | 'zip'
+  | 'blend'
   | 'png'
   | 'jpg'
   | 'gif'
@@ -236,6 +237,9 @@ export function formatFromName(name: string): MeshFormat {
       return 'chitubox'
     case 'lys':
       return 'lys'
+    // No browser BLEND parser; the backend converts it to GLB on request.
+    case 'blend':
+      return 'blend'
     case 'zip':
       return 'zip'
     case 'png':

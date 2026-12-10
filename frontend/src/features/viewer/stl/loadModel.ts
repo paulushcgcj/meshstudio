@@ -1,7 +1,8 @@
 /**
  * Multi-format 3D model parsing + normalization helpers.
  *
- * Supports browser-renderable formats: STL, OBJ, 3MF, GLB/GLTF.
+ * Supports browser-renderable formats: STL, OBJ, 3MF, GLB/GLTF, and BLEND
+ * (served as a backend GLB conversion).
  * Kept separate from React/R3F so parsing/fit math can be unit-tested without a canvas.
  *
  * @module features/viewer/stl/loadModel
@@ -24,7 +25,11 @@ function makeDefaultMaterial(): MeshStandardMaterial {
 
 /** True when the format can be loaded as a 3D model in the browser. */
 export function isRenderableModelFormat(format: MeshFormat): boolean {
-  return format === 'stl' || format === 'obj' || format === '3mf' || format === 'glb' || format === 'gltf'
+  // BLEND has no browser parser; the backend serves it as a GLB conversion,
+  // so the loader treats blend bytes as glTF once the asset endpoint agrees.
+  return (
+    format === 'stl' || format === 'obj' || format === '3mf' || format === 'glb' || format === 'gltf' || format === 'blend'
+  )
 }
 
 /**
@@ -120,9 +125,8 @@ function parse3mf(arrayBuffer: ArrayBuffer): Object3D {
   return object
 }
 
-async function parseGltf(arrayBuffer: ArrayBuffer, format: MeshFormat): Promise<Object3D> {
+async function parseGltf(arrayBuffer: ArrayBuffer): Promise<Object3D> {
   const loader = new GLTFLoader()
-  const isGlb = format === 'glb'
   // GLB/GLTF loader expects a path for resolving external refs; single-file assets have none.
   return await new Promise<Object3D>((resolve, reject) => {
     loader.parse(
@@ -164,7 +168,12 @@ export async function prepareModel(
       break
     case 'glb':
     case 'gltf':
-      object = await parseGltf(arrayBuffer, format)
+      object = await parseGltf(arrayBuffer)
+      break
+    // The backend converts .blend to GLB (Y-up via export_yup) before it
+    // reaches us, so the bytes are a GLB and need no axis fix.
+    case 'blend':
+      object = await parseGltf(arrayBuffer)
       break
     default:
       throw new Error(`Unsupported model format: ${format}`)

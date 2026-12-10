@@ -83,6 +83,10 @@ export const FolderExplorerCard: FC<FolderExplorerCardProps> = ({
 }) => {
   const totalMB = files.reduce((sum, file) => sum + toDisplayMB(file.sizeBytes), 0)
   const scrollRef = useRef<HTMLDivElement>(null)
+  // The React Compiler warning is about memoizing useVirtualizer's return; the
+  // virtualizer is consumed in-render only (getVirtualItems/scrollToIndex), so
+  // no function-valued state crosses into memoized components.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
     count: files.length,
     getScrollElement: () => scrollRef.current,

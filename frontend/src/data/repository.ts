@@ -219,7 +219,11 @@ function clampLimit(limit: number | undefined): number {
 }
 
 function isRenderableModelFormat(format: MeshFormat): boolean {
-  return format === 'stl' || format === 'obj' || format === '3mf' || format === 'glb' || format === 'gltf'
+  // BLEND is renderable through the backend's on-demand GLB conversion;
+  // the asset endpoint answers 501 (surfaced as a load error) without one.
+  return (
+    format === 'stl' || format === 'obj' || format === '3mf' || format === 'glb' || format === 'gltf' || format === 'blend'
+  )
 }
 
 function normalizeRenderable(file: ProjectFile): ProjectFile {
