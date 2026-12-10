@@ -120,6 +120,7 @@ export function useStlModels(
 
       void (async () => {
         try {
+          console.info('[model-viewer] loading model', { address, file: file.name, format: file.format })
           const url = repository.assetUrl(address, file.id)
           const response = await fetch(url, { signal: controller.signal, cache: 'no-store' })
           if (!response.ok) {
@@ -136,6 +137,7 @@ export function useStlModels(
             disposeModelObject(object)
             return
           }
+          console.info('[model-viewer] model ready', { address, file: file.name })
           setStates((prev) => {
             const old = prev[file.id]
             if (old?.status === 'ready' && old.object !== object) disposeModelObject(old.object)
@@ -143,8 +145,8 @@ export function useStlModels(
           })
         } catch (error) {
           if (controller.signal.aborted) return
-          if (controllersRef.current.get(file.id) !== controller) return
           const message = error instanceof Error ? error.message : 'Failed to load model.'
+          console.error('[model-viewer] failed to load model', { address, file: file.name, error })
           setStates((prev) => ({ ...prev, [file.id]: { status: 'error', message } }))
         } finally {
           if (controllersRef.current.get(file.id) === controller) {

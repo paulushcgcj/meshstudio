@@ -6,7 +6,7 @@
  *
  * @module features/viewer/stl/loadModel
  */
-import { Box3, BufferGeometry, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three'
+import { Box3, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -75,6 +75,12 @@ function ensureMeshDefaults(object: Object3D): void {
     if (!mesh.material) {
       mesh.material = makeDefaultMaterial()
     }
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    for (const material of materials) {
+      if (material && 'side' in material) {
+        ;(material as { side: unknown }).side = DoubleSide
+      }
+    }
     mesh.castShadow = true
     mesh.receiveShadow = true
   })
@@ -85,6 +91,12 @@ function objectFromGeometry(geometry: BufferGeometry): Object3D {
   return new Mesh(geometry, makeDefaultMaterial())
 }
 
+/** Applies Z-up to Y-up rotation (3MF/STL convention) before normalization. */
+function applyZUpToYUp(object: Object3D): void {
+  object.rotation.x = -Math.PI / 2
+  object.updateMatrixWorld(true)
+}
+
 function parseObj(text: string): Object3D {
   const loader = new OBJLoader()
   return loader.parse(text)
@@ -92,7 +104,11 @@ function parseObj(text: string): Object3D {
 
 function parse3mf(arrayBuffer: ArrayBuffer): Object3D {
   const loader = new ThreeMFLoader()
-  return loader.parse(arrayBuffer)
+  const object = loader.parse(arrayBuffer)
+  if (!object) {
+    throw new Error('Failed to parse 3MF model (loader returned no object).')
+  }
+  return object
 }
 
 async function parseGltf(arrayBuffer: ArrayBuffer, format: MeshFormat): Promise<Object3D> {
@@ -126,6 +142,7 @@ export async function prepareModel(
   switch (format) {
     case 'stl':
       object = objectFromGeometry(parseStl(arrayBuffer))
+      applyZUpToYUp(object)
       break
     case 'obj': {
       const text = new TextDecoder().decode(arrayBuffer)
@@ -134,6 +151,7 @@ export async function prepareModel(
     }
     case '3mf':
       object = parse3mf(arrayBuffer)
+      applyZUpToYUp(object)
       break
     case 'glb':
     case 'gltf':
@@ -145,6 +163,30 @@ export async function prepareModel(
 
   normalizeObject3D(object, targetSize)
   ensureMeshDefaults(object)
+
+  // Diagnostic: helps debug "loaded but invisible" reports.
+  let meshCount = 0
+  let vertexCount = 0
+  object.traverse((node) => {
+    const mesh = node as Mesh
+    if (!mesh.isMesh) return
+    meshCount += 1
+    const pos = (mesh.geometry as BufferGeometry | undefined)?.attributes?.position
+    vertexCount += pos?.count ?? 0
+  })
+  const box = new Box3().setFromObject(object)
+  const size = new Vector3()
+  box.getSize(size)
+  console.info('[model-viewer] prepared model', {
+    format,
+    meshCount,
+    vertexCount,
+    size: { x: +size.x.toFixed(3), y: +size.y.toFixed(3), z: +size.z.toFixed(3) },
+  })
+  if (meshCount === 0) {
+    throw new Error(`Model parsed but contains no renderable meshes (${format}).`)
+  }
+
   return object
 }
 
