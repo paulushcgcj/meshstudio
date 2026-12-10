@@ -10,6 +10,7 @@ import { CanvasErrorBoundary } from '../../../components/chrome/CanvasErrorBound
 import { TransformToolsCard } from '../TransformToolsCard'
 import { INITIAL_ROTATION } from '../viewerConstants'
 import type { ProjectFile, ProjectMeta, Vec3 } from '../../../data/types'
+import { repository } from '../../../data/repository'
 import { isRenderableModelFile, useStlModels } from '../stl/useStlModels'
 import { parseFrontmatter, deriveDocumentTitle } from '../../../lib/frontmatter'
 import { cx } from '../../../lib/cx'
@@ -219,20 +220,21 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
 
         {activeImage ? (
           <div className="absolute inset-0 flex items-center justify-center p-gutter-xl pointer-events-none">
-            <div
-              role="img"
-              aria-label={`${activeImage.name} reference image`}
-              className="pointer-events-auto max-w-2xl w-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-[0_12px_36px_-8px_rgba(25,28,35,0.12)] overflow-hidden"
-            >
+            <div className="pointer-events-auto max-w-2xl w-full rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-[0_12px_36px_-8px_rgba(25,28,35,0.12)] overflow-hidden">
               <div className="flex items-center justify-between px-gutter-lg py-gutter-md border-b border-light-outline-variant bg-light-surface-container-low">
                 <span className="font-title text-title-sm text-light-on-surface">{activeImage.name}</span>
                 <span className="font-mono text-mono-xs text-light-on-surface-variant">
                   {`${activeImage.widthPx ?? '?'} × ${activeImage.heightPx ?? '?'} px`}
                 </span>
               </div>
-              <p className="p-gutter-xl text-center font-body text-body-md text-light-on-surface-variant">
-                Reference image preview active — select any 3D file on the left to return to the canvas.
-              </p>
+              <div className="p-gutter-lg bg-light-surface-container-lowest">
+                <img
+                  src={repository.assetUrl(address, activeImage.id)}
+                  alt={`${activeImage.name} reference image`}
+                  className="max-h-[70vh] w-full object-contain rounded"
+                  loading="lazy"
+                />
+              </div>
             </div>
           </div>
         ) : null}
