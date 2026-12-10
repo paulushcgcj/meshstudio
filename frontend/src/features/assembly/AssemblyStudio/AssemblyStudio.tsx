@@ -204,7 +204,7 @@ export const AssemblyStudio: FC<AssemblyStudioProps> = ({
 
       <WorkspaceTopBar
         crumbs={crumbs}
-        designId={address ?? meta.designId}
+        projectAddress={address ?? meta.title}
         activeScreen="assembly"
         tools={
           <>

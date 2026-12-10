@@ -21,8 +21,8 @@ export type WorkspaceScreen = 'viewer' | 'assembly' | 'info'
 export interface WorkspaceSwitcherProps {
   /** Screen currently rendered. */
   readonly active: WorkspaceScreen
-  /** Project the target screens should open. */
-  readonly designId: string
+  /** Root-relative project address the target screens should open. */
+  readonly projectAddress: string
 }
 
 const tabClass = (isActive: boolean, mono: boolean): string =>
@@ -35,8 +35,8 @@ const tabClass = (isActive: boolean, mono: boolean): string =>
   )
 
 /** Pill row linking the viewer, assembly studio and metadata screens for one project. */
-export const WorkspaceSwitcher: FC<WorkspaceSwitcherProps> = ({ active, designId }) => {
-  const search = { project: designId }
+export const WorkspaceSwitcher: FC<WorkspaceSwitcherProps> = ({ active, projectAddress }) => {
+  const search = { project: projectAddress }
 
   return (
     <nav

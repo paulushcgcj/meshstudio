@@ -279,7 +279,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
 
       <WorkspaceTopBar
         crumbs={crumbs}
-        designId={address}
+        projectAddress={address}
         activeScreen="viewer"
         tools={
           <>

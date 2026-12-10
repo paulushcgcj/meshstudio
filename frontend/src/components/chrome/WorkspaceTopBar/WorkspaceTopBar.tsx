@@ -18,7 +18,7 @@ import { WorkspaceSwitcher, type WorkspaceScreen } from '../../ui/WorkspaceSwitc
 export interface WorkspaceTopBarProps {
   readonly crumbs: readonly Crumb[]
   /** Project passed to the view switcher links. */
-  readonly designId: string
+  readonly projectAddress: string
   /** Which switcher pill reads as current. */
   readonly activeScreen: WorkspaceScreen
   /** Screen-specific controls rendered on the right. */
@@ -28,7 +28,7 @@ export interface WorkspaceTopBarProps {
 /** Floating breadcrumb bar with the view switcher and per-screen tools. */
 export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
   crumbs,
-  designId,
+  projectAddress,
   activeScreen,
   tools,
 }) => (
@@ -36,7 +36,7 @@ export const WorkspaceTopBar: FC<WorkspaceTopBarProps> = ({
     <div className="flex items-center gap-gutter-sm pointer-events-auto min-w-0">
       <BrandMark />
       <Breadcrumb crumbs={crumbs} />
-      <WorkspaceSwitcher active={activeScreen} designId={designId} />
+      <WorkspaceSwitcher active={activeScreen} projectAddress={projectAddress} />
     </div>
     {tools ? (
       <div className="pointer-events-auto inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant shadow-[0_4px_16px_-2px_rgba(25,28,35,0.08)] shrink-0">

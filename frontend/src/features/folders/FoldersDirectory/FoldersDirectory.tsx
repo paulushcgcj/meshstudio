@@ -131,7 +131,7 @@ const ProjectCard: FC<{ folder: ProjectSummary; viewMode: ViewMode }> = ({ folde
     <>
       <Link
         to="/viewer"
-        search={{ project: folder.designId }}
+        search={{ project: folder.path }}
         className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change"
       >
         <Icon name="view_in_ar" className="text-[16px]" />
@@ -140,7 +140,7 @@ const ProjectCard: FC<{ folder: ProjectSummary; viewMode: ViewMode }> = ({ folde
       {folder.hasInfoMd ? (
         <Link
           to="/info"
-          search={{ project: folder.designId }}
+          search={{ project: folder.path }}
           aria-label={`View info.md for ${folder.title}`}
           title="View info.md"
           className="inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change"
@@ -223,7 +223,7 @@ const ProjectCard: FC<{ folder: ProjectSummary; viewMode: ViewMode }> = ({ folde
       <footer className="pt-gutter-sm border-t border-light-outline-variant flex items-center gap-gutter-xs">
         <Link
           to="/viewer"
-          search={{ project: folder.designId }}
+          search={{ project: folder.path }}
           className="flex-1 inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change"
         >
           <Icon name="view_in_ar" className="text-[16px]" />
@@ -231,7 +231,7 @@ const ProjectCard: FC<{ folder: ProjectSummary; viewMode: ViewMode }> = ({ folde
         </Link>
         <Link
           to="/assembly"
-          search={{ project: folder.designId }}
+          search={{ project: folder.path }}
           title="Assembly Studio"
           aria-label={`Open ${folder.title} in Assembly Studio`}
           className="inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change"
@@ -241,7 +241,7 @@ const ProjectCard: FC<{ folder: ProjectSummary; viewMode: ViewMode }> = ({ folde
         {folder.hasInfoMd ? (
           <Link
             to="/info"
-            search={{ project: folder.designId }}
+            search={{ project: folder.path }}
             title="View info.md"
             aria-label={`View info.md for ${folder.title}`}
             className="inline-flex items-center justify-center w-8 h-8 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant hover:text-light-primary transition-colors duration-state-change"

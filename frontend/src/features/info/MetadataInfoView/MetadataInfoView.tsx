@@ -303,7 +303,7 @@ export const MetadataInfoView: FC<MetadataInfoViewProps> = ({
     <div className="relative min-h-screen w-full bg-light-surface stitch-dot-grid">
       <WorkspaceTopBar
         crumbs={crumbs}
-        designId={project}
+        projectAddress={project}
         activeScreen="info"
         tools={
           <PillToggleGroup
