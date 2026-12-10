@@ -69,10 +69,17 @@ contract (maintainer-local planning tree, not published in this repository; `REA
 root summarises it) and change the single `repository` export. No component needs to change.
 The shapes to match are the TypeScript types in `src/data/types.ts`.
 
-```ts
-// src/data/repository.ts
-export const repository: MeshRepository = fixtureRepository // → httpRepository(baseUrl)
+```bash
+# same-origin through the Vite proxy (dev and preview forward /api to the service)
+VITE_API_BASE_URL=/ npm run dev
+
+# or a service on another host
+VITE_API_BASE_URL=http://localhost:8080 npm run dev
 ```
+
+The variable is inlined at build time, so set it when running `npm run build`, not when serving
+`dist/`. Leaving it unset keeps the bundled sample data. An empty value is *not* treated as
+same-origin: Vite drops empty env values, so `VITE_API_BASE_URL=` silently means "unset" — use `/`.
 
 ## Porting notes
 

@@ -75,7 +75,7 @@ arrangement, and carry a contour-compensation value through to the slicer.
 
 The screens talk to a single repository interface, never to a data source. That is the whole design
 trick: the app ships and is fully usable before the backend exists, and connecting the real service is
-one changed export rather than a rewrite.
+one environment variable rather than a rewrite.
 
 ## Where it stands
 
@@ -126,7 +126,15 @@ MESHSTUDIO_MODEL_ROOT=/path/to/your/stl-library go run ./cmd/meshstudio-server
 | `MESHSTUDIO_ADDR` | `:8080` | Where the service listens |
 | `MESHSTUDIO_EXCLUDE` | `mnemon,9-Downloads,to_ssd` | Top-level folders to ignore |
 
-Then switch the frontend's one export in `frontend/src/data/repository.ts`.
+Then tell the frontend where to find it:
+
+```bash
+cd frontend
+VITE_API_BASE_URL=/ npm run dev
+```
+
+The dev server proxies `/api` to the service, so no CORS setup is needed. Set the same variable when
+building, since it is inlined at build time.
 
 ## Limits worth knowing
 
