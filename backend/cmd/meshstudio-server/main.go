@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/paulushcgcj/meshstudio/backend/internal/config"
 	"github.com/paulushcgcj/meshstudio/backend/internal/convert"
+	"github.com/paulushcgcj/meshstudio/backend/internal/envfile"
 	"github.com/paulushcgcj/meshstudio/backend/internal/httpapi"
 	"github.com/paulushcgcj/meshstudio/backend/internal/library"
 )
@@ -29,6 +31,25 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
+	// dotenv first so config validation sees the full picture. Precedence:
+	// --env-file flag > MESHSTUDIO_ENV_FILE > ./.env next to the working
+	// directory (run from backend/). Real environment variables always win,
+	// so CI and one-off overrides keep working.
+	envPath := flag.String("env-file", "", "path to a dotenv file (default: MESHSTUDIO_ENV_FILE, then ./.env)")
+	flag.Parse()
+	path := *envPath
+	if path == "" {
+		path = os.Getenv("MESHSTUDIO_ENV_FILE")
+	}
+	if path == "" {
+		path = ".env"
+	}
+	if applied, err := envfile.Load(path); err != nil {
+		return fmt.Errorf("env file: %w", err)
+	} else if applied > 0 {
+		logger.Info("env file applied", "path", path, "vars", applied)
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("configuration: %w", err)
