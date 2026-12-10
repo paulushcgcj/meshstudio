@@ -4,6 +4,8 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { ProceduralFrame } from '../ProceduralFrame'
+import type { StlLoadState } from '../stl/useStlModels'
+import { isRenderableStl } from '../stl/useStlModels'
 import type { ProjectFile, Vec3 } from '../../../data/types'
 import { DEFAULT_CAMERA, DEFAULT_TARGET, FALLBACK_TINT } from '../viewerConstants'
 
@@ -34,6 +36,8 @@ export interface SceneCanvasProps {
   readonly dragTogether: boolean
   /** Bumped by the reset-camera button; the canvas recentres when it changes. */
   readonly resetSignal: number
+  /** Loaded STL states keyed by file id. */
+  readonly stlStates: Readonly<Record<string, StlLoadState>>
   readonly onDragStart: (point: { x: number; y: number }) => void
   readonly onDragMove: (point: { x: number; y: number }) => void
   readonly onDragEnd: () => void
@@ -55,6 +59,7 @@ const CameraRig: FC<{
   return null
 }
 
+
 /** Orbitable canvas hosting the selected frame models. */
 export const SceneCanvas: FC<SceneCanvasProps> = ({
   files,
@@ -65,6 +70,7 @@ export const SceneCanvas: FC<SceneCanvasProps> = ({
   positions,
   dragTogether,
   resetSignal,
+  stlStates,
   onDragStart,
   onDragMove,
   onDragEnd,
@@ -105,8 +111,9 @@ export const SceneCanvas: FC<SceneCanvasProps> = ({
           {models.map((file) => {
             const selected = selectedIds.has(file.id)
             const position = positions[file.id] ?? { x: 0, y: 0, z: 0 }
-            const shape = file.staging?.placeholderShape ?? 'frame_rail'
             const visible = !imageOverlayActive && selected
+            const stlState = stlStates[file.id]
+            const renderableStl = isRenderableStl(file)
 
             return (
               <group
@@ -115,11 +122,24 @@ export const SceneCanvas: FC<SceneCanvasProps> = ({
                 position={[position.x, position.y, position.z]}
                 rotation={[(rotation.x * Math.PI) / 180, (rotation.y * Math.PI) / 180, (rotation.z * Math.PI) / 180]}
               >
-                <ProceduralFrame
-                  shape={shape}
-                  tint={file.staging?.tint ?? FALLBACK_TINT}
-                  wireframe={wireframe}
-                />
+                {renderableStl ? (
+                  stlState?.status === 'ready' ? (
+                    <mesh geometry={stlState.geometry} castShadow receiveShadow>
+                      <meshStandardMaterial
+                        color={file.staging?.tint ?? FALLBACK_TINT}
+                        roughness={0.45}
+                        metalness={0.1}
+                        wireframe={wireframe}
+                      />
+                    </mesh>
+                  ) : null
+                ) : (
+                  <ProceduralFrame
+                    shape={file.staging?.placeholderShape ?? 'frame_rail'}
+                    tint={file.staging?.tint ?? FALLBACK_TINT}
+                    wireframe={wireframe}
+                  />
+                )}
               </group>
             )
           })}

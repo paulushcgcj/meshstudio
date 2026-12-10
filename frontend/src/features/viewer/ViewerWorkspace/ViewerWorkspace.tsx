@@ -10,6 +10,7 @@ import { CanvasErrorBoundary } from '../../../components/chrome/CanvasErrorBound
 import { TransformToolsCard } from '../TransformToolsCard'
 import { DRAG_SCALE, INITIAL_ROTATION } from '../viewerConstants'
 import type { ProjectFile, ProjectMeta, Vec3 } from '../../../data/types'
+import { useStlModels } from '../stl/useStlModels'
 import { parseFrontmatter, deriveDocumentTitle } from '../../../lib/frontmatter'
 import { cx } from '../../../lib/cx'
 
@@ -83,6 +84,8 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     () => new Set(models.filter((file) => file.staging?.initiallyVisible).map((file) => file.id)),
   )
+
+  const stlStates = useStlModels(address, files, selectedIds)
   const [activeImageId, setActiveImageId] = useState<string | null>(null)
   const [rotation, setRotation] = useState<Vec3>(INITIAL_ROTATION)
   const [dragTogether, setDragTogether] = useState(false)
@@ -202,6 +205,15 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
 
   const activeImage = activeImageId ? files.find((file) => file.id === activeImageId) : undefined
   const selectedCount = models.filter((file) => selectedIds.has(file.id)).length
+  const stlIssues = models.flatMap((file) => {
+    if (!selectedIds.has(file.id)) return []
+    const state = stlStates[file.id]
+    if (!state || state.status === 'ready') return []
+    if (state.status === 'loading') {
+      return [{ kind: 'loading' as const, id: file.id, message: `Loading ${file.name}…` }]
+    }
+    return [{ kind: 'error' as const, id: file.id, message: state.message }]
+  })
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-light-surface stitch-dot-grid">
@@ -216,6 +228,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
             positions={positions}
             dragTogether={dragTogether}
             resetSignal={resetSignal}
+            stlStates={stlStates}
             onDragStart={handleDragStart}
             onDragMove={handleDragMove}
             onDragEnd={handleDragEnd}
@@ -239,6 +252,25 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
                 Reference image preview active — select any 3D file on the left to return to the canvas.
               </p>
             </div>
+          </div>
+        ) : null}
+
+        {!activeImage && stlIssues.length > 0 ? (
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex flex-col gap-gutter-xs pointer-events-none">
+            {stlIssues.map((issue) => (
+              <div
+                key={issue.id}
+                role={issue.kind === 'error' ? 'alert' : 'status'}
+                className={cx(
+                  'px-gutter-md py-gutter-sm rounded border font-label text-label-md shadow-sm backdrop-blur-sm',
+                  issue.kind === 'error'
+                    ? 'bg-light-error-container/90 border-light-error/20 text-light-on-error-container'
+                    : 'bg-light-surface-container-lowest/90 border-light-outline-variant text-light-on-surface-variant',
+                )}
+              >
+                {issue.message}
+              </div>
+            ))}
           </div>
         ) : null}
       </main>
