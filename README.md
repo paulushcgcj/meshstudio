@@ -115,7 +115,16 @@ npm run build       # type-check and produce dist/
 
 ### Pointing it at a real library
 
-Once the Go service lands, tell it where your collection lives and start it:
+Both apps read `.env` files, so the settings are stored once: copy `backend/.env.example` to
+`backend/.env` and `frontend/.env.example` to `frontend/.env`, then just start both services — no
+variables on the command line:
+
+```bash
+cd backend  && go run ./cmd/meshstudio-server   # reads backend/.env
+cd frontend && npm run dev                      # Vite reads frontend/.env
+```
+
+Command-line variables still win over the files for one-off overrides:
 
 ```bash
 MESHSTUDIO_MODEL_ROOT=/path/to/your/stl-library go run ./cmd/meshstudio-server

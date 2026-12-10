@@ -81,6 +81,12 @@ The variable is inlined at build time, so set it when running `npm run build`, n
 `dist/`. Leaving it unset keeps the bundled sample data. An empty value is *not* treated as
 same-origin: Vite drops empty env values, so `VITE_API_BASE_URL=` silently means "unset" — use `/`.
 
+For a stable setup put those values in `frontend/.env` (copy from `.env.example`): Vite loads it
+automatically for both the app (`VITE_API_BASE_URL`) and the dev-server proxy
+(`MESHSTUDIO_PROXY_TARGET`, read by `vite.config.ts` via `loadEnv`). Test runs ignore developer
+`.env` files — `src/test/setup.ts` removes `VITE_API_BASE_URL` before the repository singleton
+loads, and suites that exercise the HTTP seam stub it explicitly.
+
 ## Porting notes
 
 The Stitch screens are standalone `code.html` files using CDN Tailwind v3, React 18 UMD and three.js

@@ -22,6 +22,20 @@ Startup validation fails fast (exit 1, message names the variable) if the
 model root is missing, is not a directory, or cannot be listed. Shutdown is
 graceful on SIGINT/SIGTERM.
 
+### `.env` files
+
+The service reads a dotenv file before validating configuration, so day-to-day
+settings live in `backend/.env` (gitignored; copy from `backend/.env.example`):
+
+- Precedence: `--env-file <path>` flag > `MESHSTUDIO_ENV_FILE` > `./.env` in the working directory.
+- **Real environment variables always win** — the file only fills gaps, so one-off overrides and CI
+  keep working unchanged.
+- Syntax: `KEY=VALUE`, `export KEY=VALUE`, `#` comments, blank lines; one layer of surrounding
+  quotes is stripped. A malformed line fails startup naming file and line number; a missing file is
+  not an error.
+- Deliberately minimal (`internal/envfile`, ~70 lines) instead of a third-party dotenv dependency —
+  consistent with the stdlib-only rule.
+
 ## Configuration
 
 Every variable is read in exactly one place (`internal/config`). The only
