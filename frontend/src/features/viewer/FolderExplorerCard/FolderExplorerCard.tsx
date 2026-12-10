@@ -21,6 +21,7 @@ export interface FolderExplorerCardProps {
   readonly activeImageId: string | null
   readonly onSelectFile: (file: ProjectFile) => void
   readonly onLoadInfoMdFile: (file: File) => void
+  readonly isLoadingFiles?: boolean
   readonly hasNextPage?: boolean
   readonly isFetchingNextPage?: boolean
   readonly onLoadMore?: () => void
@@ -73,6 +74,7 @@ export const FolderExplorerCard: FC<FolderExplorerCardProps> = ({
   activeImageId,
   onSelectFile,
   onLoadInfoMdFile,
+  isLoadingFiles = false,
   hasNextPage = false,
   isFetchingNextPage = false,
   onLoadMore,
@@ -96,7 +98,7 @@ export const FolderExplorerCard: FC<FolderExplorerCardProps> = ({
             {`/${meta.domain}/${meta.platform}/${meta.designId}`}
           </p>
         </div>
-        <Chip tone="neutral">{`${files.length} files`}</Chip>
+        <Chip tone="neutral">{isLoadingFiles ? 'Loading…' : `${files.length} files`}</Chip>
       </div>
 
       <StatGrid
@@ -124,6 +126,16 @@ export const FolderExplorerCard: FC<FolderExplorerCardProps> = ({
         data-component-variant="two-line"
         className="flex-1 overflow-y-auto panel-scroll flex flex-col gap-gutter-xs pr-0.5"
       >
+        {isLoadingFiles && files.length === 0 ? (
+          <li
+            role="status"
+            aria-live="polite"
+            className="px-gutter-md py-gutter-lg rounded bg-light-surface-container-low border border-light-outline-variant flex items-center gap-gutter-sm text-light-on-surface-variant"
+          >
+            <Icon name="hourglass_top" className="text-[18px] text-light-primary" />
+            <span className="font-body text-body-sm">Loading files…</span>
+          </li>
+        ) : null}
         {files.map((file) => {
           const isModel = file.kind === 'model'
           const active = isModel ? selectedIds.has(file.id) && !activeImageId : activeImageId === file.id

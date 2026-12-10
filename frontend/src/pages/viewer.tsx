@@ -1,8 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ScreenFallback } from '../components/chrome/ScreenFallback'
 import { ViewerWorkspace } from '../features/viewer/ViewerWorkspace'
 import { useProjectFiles, useProjectMeta } from '../data/queries'
 import { validateProjectSearch } from '../lib/search'
+import { fallbackProjectMeta } from '../lib/fallbackMeta'
 
 /**
  * `/viewer` — the STL Visualizer Workspace.
@@ -19,10 +20,10 @@ export const Route = createFileRoute('/viewer')({
 
 function ViewerRoute() {
   const { project: address } = Route.useSearch()
+  const navigate = useNavigate()
   const files = useProjectFiles(address)
   const meta = useProjectMeta(address)
 
-  if (files.isPending || meta.isPending) return <ScreenFallback state="pending" />
   if (files.error || meta.error) {
     const error = files.error ?? meta.error
     return (
@@ -38,20 +39,23 @@ function ViewerRoute() {
     )
   }
 
-  const allFiles = files.data.pages.flatMap((page) => page.items)
+  const allFiles = files.data?.pages.flatMap((page) => page.items) ?? []
 
   return (
     <ViewerWorkspace
       key={address}
       address={address}
       files={allFiles}
-      meta={meta.data}
+      meta={meta.data ?? fallbackProjectMeta(address)}
+      isLoadingFiles={files.isPending}
       hasMoreFiles={files.hasNextPage}
       isLoadingMoreFiles={files.isFetchingNextPage}
       onLoadMoreFiles={() => {
         void files.fetchNextPage()
       }}
-      onNavigateFolders={() => window.location.assign('/folders')}
+      onNavigateFolders={() => {
+        void navigate({ to: '/folders' })
+      }}
     />
   )
 }

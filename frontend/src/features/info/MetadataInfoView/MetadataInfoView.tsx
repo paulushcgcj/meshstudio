@@ -26,8 +26,11 @@ import { cx } from '../../../lib/cx'
  */
 export interface MetadataInfoViewProps {
   readonly meta: ProjectMeta
+  /** Root-relative library path used for workspace navigation links. */
+  readonly address?: string
   /** Raw `info.md` text; upload replaces it. */
   readonly initialMarkdown: string
+  readonly isLoading?: boolean
 }
 
 /** Extracts `##` headings for the outline, matching the source's slug rule (`code.html:291`). */
@@ -171,8 +174,9 @@ const MARKDOWN_COMPONENTS = {
 const FrontmatterPanel: FC<{
   metadata: Readonly<Record<string, string>>
   status: string
+  loading?: boolean
   onPickFile: (file: File) => void
-}> = ({ metadata, status, onPickFile }) => {
+}> = ({ metadata, status, loading = false, onPickFile }) => {
   const entries = Object.entries(metadata)
 
   return (
@@ -184,7 +188,7 @@ const FrontmatterPanel: FC<{
             Pure YAML metadata
           </p>
         </div>
-        <Chip>{status}</Chip>
+        <Chip>{loading ? 'Loading…' : status}</Chip>
       </div>
 
       <div
@@ -218,8 +222,12 @@ const FrontmatterPanel: FC<{
           )
         })}
         {entries.length === 0 ? (
-          <p className="font-body text-body-sm text-light-on-surface-variant">
-            No frontmatter block found — the file opens as plain Markdown.
+          <p
+            className="font-body text-body-sm text-light-on-surface-variant"
+            role={loading ? 'status' : undefined}
+            aria-live={loading ? 'polite' : undefined}
+          >
+            {loading ? 'Loading metadata…' : 'No frontmatter block found — the file opens as plain Markdown.'}
           </p>
         ) : null}
       </div>
@@ -269,8 +277,11 @@ const MarkdownCard: FC<{ body: string; raw: boolean }> = ({ body, raw }) => (
 /** Breadcrumb, frontmatter rail, rendered document and section outline for one `info.md`. */
 export const MetadataInfoView: FC<MetadataInfoViewProps> = ({
   meta,
+  address,
   initialMarkdown,
+  isLoading = false,
 }) => {
+  const project = address ?? meta.designId
   const [rawMarkdown, setRawMarkdown] = useState(initialMarkdown)
   const [raw, setRaw] = useState(false)
 
@@ -292,7 +303,7 @@ export const MetadataInfoView: FC<MetadataInfoViewProps> = ({
     <div className="relative min-h-screen w-full bg-light-surface stitch-dot-grid">
       <WorkspaceTopBar
         crumbs={crumbs}
-        designId={meta.designId}
+        designId={project}
         activeScreen="info"
         tools={
           <PillToggleGroup
@@ -307,10 +318,21 @@ export const MetadataInfoView: FC<MetadataInfoViewProps> = ({
         }
       />
 
-      <FrontmatterPanel metadata={metadata} status={status} onPickFile={pickFile} />
+      <FrontmatterPanel metadata={metadata} status={status} loading={isLoading} onPickFile={pickFile} />
 
       <main className="pt-20 pb-16 pl-80 pr-80 flex justify-center">
-        <MarkdownCard body={body} raw={raw} />
+        {isLoading ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="w-full max-w-3xl rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl shadow-[0_8px_24px_-4px_rgba(25,28,35,0.08),0_2px_6px_-1px_rgba(25,28,35,0.04)] flex items-center gap-gutter-sm text-light-on-surface-variant self-start"
+          >
+            <Icon name="hourglass_top" className="text-[18px] text-light-primary" />
+            <span className="font-body text-body-md">Loading document…</span>
+          </div>
+        ) : (
+          <MarkdownCard body={body} raw={raw} />
+        )}
       </main>
 
       <PanelRail ariaLabel="Document outline" side="right" variant="action">
@@ -347,7 +369,7 @@ export const MetadataInfoView: FC<MetadataInfoViewProps> = ({
           </span>
           <Link
             to="/viewer"
-            search={{ project: meta.designId }}
+            search={{ project }}
             className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change"
           >
             <Icon name="view_in_ar" />
@@ -355,7 +377,7 @@ export const MetadataInfoView: FC<MetadataInfoViewProps> = ({
           </Link>
           <Link
             to="/assembly"
-            search={{ project: meta.designId }}
+            search={{ project }}
             className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change"
           >
             <Icon name="view_quilt" className="text-light-primary" />

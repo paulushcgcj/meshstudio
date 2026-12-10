@@ -6,6 +6,7 @@ import { useAssembly, useProjectFiles, useProjectMeta } from '../data/queries'
 import type { AssemblyPart, ProjectFile } from '../data/types'
 import { TINT_RAMP } from '../features/assembly/tintRamp'
 import { validateProjectSearch } from '../lib/search'
+import { fallbackProjectMeta } from '../lib/fallbackMeta'
 
 /**
  * `/assembly` — Multi-Model Assembly & Alignment Studio.
@@ -73,7 +74,6 @@ function AssemblyRoute() {
   )
   const derived = useMemo(() => partsFromFiles(allFiles), [allFiles])
 
-  if (meta.isPending || files.isPending) return <ScreenFallback state="pending" />
   if (meta.error || files.error) {
     return (
       <ScreenFallback
@@ -85,8 +85,9 @@ function AssemblyRoute() {
   }
 
   const parts = assembly.data?.parts ?? derived
-  const canLoadMoreFiles = !assembly.data && files.hasNextPage
-  if (parts.length === 0 && !canLoadMoreFiles) {
+  const canLoadMoreFiles = !assembly.data && (files.hasNextPage ?? false)
+  const isLoading = meta.isPending || files.isPending || assembly.isPending
+  if (parts.length === 0 && !canLoadMoreFiles && !files.isPending && !assembly.isPending) {
     return (
       <ScreenFallback
         state="error"
@@ -99,12 +100,14 @@ function AssemblyRoute() {
   return (
     <AssemblyStudio
       key={address}
-      meta={meta.data}
+      address={address}
+      meta={meta.data ?? fallbackProjectMeta(address)}
       parts={parts}
       snapMm={assembly.data?.defaults.snapMm ?? DEFAULT_SNAP_MM}
       initialXYCompensationMm={
         assembly.data?.defaults.xyContourCompensationMm ?? DEFAULT_XY_COMP_MM
       }
+      isLoading={isLoading}
       hasMoreFiles={canLoadMoreFiles}
       isLoadingMoreFiles={files.isFetchingNextPage}
       onLoadMoreFiles={() => {

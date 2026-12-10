@@ -29,10 +29,13 @@ import { MM_PER_SCENE_UNIT } from '../../../data/types'
  * position to the plate grid, which is what its label promises. Tracked in the parity ledger.
  */
 export interface AssemblyStudioProps {
+  /** Root-relative library path used for workspace navigation links. */
+  readonly address?: string
   readonly meta: ProjectMeta
   readonly parts: readonly AssemblyPart[]
   readonly snapMm: number
   readonly initialXYCompensationMm: number
+  readonly isLoading?: boolean
   readonly hasMoreFiles?: boolean
   readonly isLoadingMoreFiles?: boolean
   readonly onLoadMoreFiles?: () => void
@@ -64,10 +67,12 @@ const PRESETS: readonly { id: ArrangementMode; label: string }[] = [
 
 /** Plate-arrangement workspace for a project's parts. */
 export const AssemblyStudio: FC<AssemblyStudioProps> = ({
+  address,
   meta,
   parts,
   snapMm,
   initialXYCompensationMm,
+  isLoading = false,
   hasMoreFiles = false,
   isLoadingMoreFiles = false,
   onLoadMoreFiles,
@@ -199,7 +204,7 @@ export const AssemblyStudio: FC<AssemblyStudioProps> = ({
 
       <WorkspaceTopBar
         crumbs={crumbs}
-        designId={meta.designId}
+        designId={address ?? meta.designId}
         activeScreen="assembly"
         tools={
           <>
@@ -236,7 +241,7 @@ export const AssemblyStudio: FC<AssemblyStudioProps> = ({
               {`${parts.length > 0 ? '256 × 256 mm' : '—'} build plate`}
             </p>
           </div>
-          <Chip>{`${selectedCount} selected`}</Chip>
+          <Chip>{isLoading ? 'Loading…' : `${selectedCount} selected`}</Chip>
         </div>
 
         <div className="rounded bg-light-surface-container-low p-gutter-sm flex flex-col gap-gutter-xs">
@@ -277,6 +282,16 @@ export const AssemblyStudio: FC<AssemblyStudioProps> = ({
           data-component-variant="two-line"
           className="flex-1 overflow-y-auto panel-scroll flex flex-col gap-gutter-xs pr-0.5"
         >
+          {isLoading && parts.length === 0 ? (
+            <li
+              role="status"
+              aria-live="polite"
+              className="px-gutter-md py-gutter-lg rounded bg-light-surface-container-low border border-light-outline-variant flex items-center gap-gutter-sm text-light-on-surface-variant"
+            >
+              <Icon name="hourglass_top" className="text-[18px] text-light-primary" />
+              <span className="font-body text-body-sm">Loading parts…</span>
+            </li>
+          ) : null}
           {parts.map((part) => {
             const selected = selectedIds.has(part.id)
             const placement = placements[part.id] ?? part.arrangements.assembled

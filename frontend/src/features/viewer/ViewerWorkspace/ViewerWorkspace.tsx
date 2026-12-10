@@ -32,6 +32,7 @@ export interface ViewerWorkspaceProps {
   readonly address: string
   readonly files: readonly ProjectFile[]
   readonly meta: ProjectMeta
+  readonly isLoadingFiles?: boolean
   readonly hasMoreFiles?: boolean
   readonly isLoadingMoreFiles?: boolean
   readonly onLoadMoreFiles?: () => void
@@ -74,6 +75,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
   address,
   files,
   meta,
+  isLoadingFiles = false,
   hasMoreFiles = false,
   isLoadingMoreFiles = false,
   onLoadMoreFiles,
@@ -356,6 +358,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
         activeImageId={activeImageId}
         onSelectFile={handleSelectFile}
         onLoadInfoMdFile={handleLoadInfoMdFile}
+        isLoadingFiles={isLoadingFiles}
         hasNextPage={hasMoreFiles}
         isFetchingNextPage={isLoadingMoreFiles}
         onLoadMore={onLoadMoreFiles}

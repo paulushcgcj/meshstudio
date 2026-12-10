@@ -3,6 +3,7 @@ import { ScreenFallback } from '../components/chrome/ScreenFallback'
 import { MetadataInfoView } from '../features/info/MetadataInfoView'
 import { useInfoMd, useProjectMeta } from '../data/queries'
 import { validateProjectSearch } from '../lib/search'
+import { fallbackProjectMeta } from '../lib/fallbackMeta'
 
 /**
  * `/info` — Metadata & Info Panel View.
@@ -21,7 +22,6 @@ function InfoRoute() {
   const infoMd = useInfoMd(address)
   const meta = useProjectMeta(address)
 
-  if (infoMd.isPending || meta.isPending) return <ScreenFallback state="pending" />
   if (infoMd.error || meta.error) {
     const missing = infoMd.error instanceof Error && infoMd.error.name === 'NotFoundError'
     return (
@@ -37,11 +37,15 @@ function InfoRoute() {
     )
   }
 
+  const isLoading = infoMd.isPending || meta.isPending
+
   return (
     <MetadataInfoView
-      key={address}
-      meta={meta.data}
-      initialMarkdown={infoMd.data}
+      key={`${address}:${isLoading ? 'loading' : 'ready'}`}
+      address={address}
+      meta={meta.data ?? fallbackProjectMeta(address)}
+      initialMarkdown={infoMd.data ?? ''}
+      isLoading={isLoading}
     />
   )
 }

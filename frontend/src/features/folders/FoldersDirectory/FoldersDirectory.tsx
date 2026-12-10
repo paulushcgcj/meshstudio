@@ -485,7 +485,16 @@ export const FoldersDirectory: FC<FoldersDirectoryProps> = ({ rootName }) => {
             </section>
           ) : null}
 
-          {visibleCategories.length === 0 && visibleProjects.length === 0 ? (
+          {folder.isPending && !folder.data ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl flex items-center justify-center gap-gutter-sm text-light-on-surface-variant"
+            >
+              <Icon name="hourglass_top" className="text-[18px] text-light-primary" />
+              <span className="font-body text-body-md">Loading folders…</span>
+            </div>
+          ) : visibleCategories.length === 0 && visibleProjects.length === 0 ? (
             <div className="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl text-center">
               <p className="font-body text-body-md text-light-on-surface-variant">
                 No category or project folders match the current filter.

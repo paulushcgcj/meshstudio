@@ -273,4 +273,4 @@ $RECYCLE.BIN/
 # End of https://www.toptal.com/developers/gitignore/api/node,react,visualstudiocode,macos,linux,windows,go
 
 stitch/
-.opencode/
+frontend/.tanstack/

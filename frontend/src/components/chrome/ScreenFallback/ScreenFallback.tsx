@@ -1,4 +1,5 @@
 import type { FC } from 'react'
+import { Link } from '@tanstack/react-router'
 import { Icon } from '../../ui/Icon'
 
 /**
@@ -12,7 +13,7 @@ export interface ScreenFallbackProps {
   /** Human-readable problem, shown only for `error`. */
   readonly message?: string
   /** Route to offer when the data cannot be recovered, e.g. an unknown project id. @default undefined */
-  readonly backHref?: string
+  readonly backHref?: '/' | '/folders'
 }
 
 /** Centred panel reporting a loading or failed data state. */
@@ -37,13 +38,13 @@ export const ScreenFallback: FC<ScreenFallbackProps> = ({ state, message, backHr
           : 'Reading the project folder…'}
       </p>
       {state === 'error' && backHref ? (
-        <a
-          href={backHref}
+        <Link
+          to={backHref}
           className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change"
         >
           <Icon name="folder_open" className="text-[16px]" />
           Back to project folders
-        </a>
+        </Link>
       ) : null}
     </div>
   </div>

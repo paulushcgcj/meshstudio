@@ -17,7 +17,6 @@ export const Route = createFileRoute('/folders')({
 function FoldersRoute() {
   const folder = useFolder('')
 
-  if (folder.isPending) return <ScreenFallback state="pending" />
   if (folder.error) {
     return (
       <ScreenFallback
@@ -28,5 +27,5 @@ function FoldersRoute() {
     )
   }
 
-  return <FoldersDirectory rootName={folder.data.name} />
+  return <FoldersDirectory rootName={folder.data?.name ?? 'Library'} />
 }
