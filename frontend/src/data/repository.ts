@@ -24,6 +24,9 @@ import type {
 } from './types'
 import { formatFromName, kindFromFormat } from './types'
 import { parseFrontmatter } from '../lib/frontmatter'
+import { createHttpClient, getJson, getText } from './http/client'
+import { resolveApiMode } from './http/env'
+import { HttpError } from './http/errors'
 
 /** Thrown when a lookup has no answer; screens render this as an error state, never a crash. */
 export class NotFoundError extends Error {
@@ -39,17 +42,17 @@ export class NotFoundError extends Error {
 /** Everything the four screens need from a backend. All reads; no writes in v1. */
 export interface MeshRepository {
   /** Folder listing for a path; `''` or `'/'` is the workspace root. One level, lazily. */
-  getFolder(path: ProjectAddress): Promise<FolderNode>
+  getFolder(path: ProjectAddress, signal?: AbortSignal): Promise<FolderNode>
   /** Summary for one project folder. */
-  getProject(address: ProjectAddress): Promise<ProjectSummary>
+  getProject(address: ProjectAddress, signal?: AbortSignal): Promise<ProjectSummary>
   /** Header/breadcrumb metadata for one project. */
-  getProjectMeta(address: ProjectAddress): Promise<ProjectMeta>
+  getProjectMeta(address: ProjectAddress, signal?: AbortSignal): Promise<ProjectMeta>
   /** Files inside a project folder. */
-  getFiles(address: ProjectAddress): Promise<readonly ProjectFile[]>
+  getFiles(address: ProjectAddress, signal?: AbortSignal): Promise<readonly ProjectFile[]>
   /** Raw `info.md` text for a project. */
-  getInfoMd(address: ProjectAddress): Promise<string>
+  getInfoMd(address: ProjectAddress, signal?: AbortSignal): Promise<string>
   /** Declared assembly, or `assembly_not_found`. */
-  getAssembly(address: ProjectAddress): Promise<AssemblyPlan>
+  getAssembly(address: ProjectAddress, signal?: AbortSignal): Promise<AssemblyPlan>
   /** URL for streaming one file's bytes, used by an STL loader. */
   assetUrl(address: ProjectAddress, fileId: string): string
 }
@@ -273,31 +276,28 @@ function completeMeta(meta: ProjectMeta, summary: ProjectSummary): ProjectMeta {
   }
 }
 
-async function readProblem(response: Response, address: string): Promise<never> {
-  const fallbackCode = response.status === 404 ? 'project_not_found' : 'internal'
-  let code = fallbackCode
-  let detail = `${response.status} ${response.statusText} from ${address}`
-  try {
-    const body = (await response.json()) as { code?: string; detail?: string }
-    if (typeof body.code === 'string') code = body.code
-    if (typeof body.detail === 'string') detail = body.detail
-  } catch {
-    // A non-JSON error body (proxy timeout, static server 404) still maps to a usable failure.
-  }
-  throw code === 'info_not_found' || code === 'assembly_not_found' || code === 'project_not_found'
-    ? new NotFoundError(code, detail)
-    : new Error(detail)
-}
+const NOT_FOUND_CODES = new Set(['info_not_found', 'assembly_not_found', 'project_not_found', 'folder_not_found'])
 
-/** GET + JSON, translating the service's problem+json failures into typed errors. */
-async function requestJson<T>(url: string, params: Record<string, string | undefined>): Promise<T> {
-  const target = new URL(url, globalThis.location.origin)
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') target.searchParams.set(key, value)
+/** Maps transport HTTP failures to the domain errors the screens switch on. */
+function toDomainError(error: unknown, fallbackCode: string): never {
+  if (error instanceof HttpError) {
+    const body = error.body
+    const code =
+      body && typeof body === 'object' && typeof (body as { code?: unknown }).code === 'string'
+        ? ((body as { code: string }).code)
+        : error.status === 404
+          ? fallbackCode
+          : 'internal'
+    const detail =
+      body && typeof body === 'object' && typeof (body as { detail?: unknown }).detail === 'string'
+        ? ((body as { detail: string }).detail)
+        : error.message
+    if (NOT_FOUND_CODES.has(code) || (error.status === 404 && code === fallbackCode)) {
+      throw new NotFoundError(code, detail)
+    }
+    throw new HttpError({ status: error.status, statusText: error.statusText, url: error.url, body, message: detail })
   }
-  const response = await fetch(target)
-  if (!response.ok) await readProblem(response, target.pathname + target.search)
-  return (await response.json()) as T
+  throw error
 }
 
 /**
@@ -307,70 +307,64 @@ async function requestJson<T>(url: string, params: Record<string, string | undef
  * the Vite proxy in dev and preview without any CORS configuration.
  */
 export function createHttpRepository(base = ''): MeshRepository {
+  const client = createHttpClient(base)
   // Every address is canonicalised before it becomes a query parameter: the service compares
   // root-relative paths, and `/a/b`, `a/b` and `/a/b/` must not produce three cache entries.
   const at = (address: ProjectAddress) => canonical(address)
 
+  const get = async <T>(
+    path: string,
+    params: Record<string, string | undefined>,
+    fallbackCode: string,
+    signal?: AbortSignal,
+  ): Promise<T> => {
+    try {
+      return await getJson<T>(client, path, params, signal)
+    } catch (error) {
+      toDomainError(error, fallbackCode)
+    }
+  }
+
   return {
-    getFolder: (path) =>
-      requestJson<FolderNode>(`${base}/api/v1/folders`, { path: at(path) })
-        .then((node) => ({ ...node, path: node.path ?? [] })),
-    getProject: (address) =>
-      requestJson<ProjectSummary>(`${base}/api/v1/project`, { path: at(address) }),
-    getProjectMeta: async (address) => {
+    getFolder: (path, signal) =>
+      get<FolderNode>('/api/v1/folders', { path: at(path) }, 'folder_not_found', signal).then((node) => ({
+        ...node,
+        path: node.path ?? [],
+      })),
+    getProject: (address, signal) =>
+      get<ProjectSummary>('/api/v1/project', { path: at(address) }, 'project_not_found', signal),
+    getProjectMeta: async (address, signal) => {
       // The service returns empty domain/author for a folder with no info.md, so the summary fills
       // the breadcrumb rather than every screen having to special-case missing metadata.
       const [meta, summary] = await Promise.all([
-        requestJson<ProjectMeta>(`${base}/api/v1/project/meta`, { path: at(address) }),
-        requestJson<ProjectSummary>(`${base}/api/v1/project`, { path: at(address) }),
+        get<ProjectMeta>('/api/v1/project/meta', { path: at(address) }, 'project_not_found', signal),
+        get<ProjectSummary>('/api/v1/project', { path: at(address) }, 'project_not_found', signal),
       ])
       return completeMeta(meta, summary)
     },
-    getFiles: (address) =>
-      requestJson<readonly WireFile[]>(`${base}/api/v1/project/files`, { path: at(address) }).then(
+    getFiles: (address, signal) =>
+      get<readonly WireFile[]>('/api/v1/project/files', { path: at(address) }, 'project_not_found', signal).then(
         (files) => files.map(normalizeFile),
       ),
-    getInfoMd: (address) => fetchInfoMd(base, at(address)),
-    getAssembly: (address) =>
-      requestJson<AssemblyPlan>(`${base}/api/v1/project/assembly`, { path: at(address) }),
+    getInfoMd: async (address, signal) => {
+      try {
+        return await getText(client, '/api/v1/project/info', { path: at(address) }, signal)
+      } catch (error) {
+        toDomainError(error, 'info_not_found')
+      }
+    },
+    getAssembly: (address, signal) =>
+      get<AssemblyPlan>('/api/v1/project/assembly', { path: at(address) }, 'assembly_not_found', signal),
     assetUrl: (address, fileId) =>
       `${base}/api/v1/project/asset?path=${encodeURIComponent(at(address))}&file=${encodeURIComponent(fileId)}`,
   }
-}
-
-/** Raw markdown over `text/markdown`; the error body is problem+json, so it is read separately. */
-async function fetchInfoMd(base: string, address: ProjectAddress): Promise<string> {
-  const url = `${base}/api/v1/project/info?path=${encodeURIComponent(address)}`
-  const response = await fetch(url)
-  if (!response.ok) await readProblem(response, url)
-  return response.text()
 }
 
 /* ------------------------------------------------------------------ *
  * Selection
  * ------------------------------------------------------------------ */
 
-/**
- * Which data source the screens use.
- *
- * `VITE_API_BASE_URL` selects the Go model service; leaving it unset keeps the bundled fixtures.
- *
- * Use `/` for same-origin requests through the dev or preview proxy. Deliberately not "an empty
- * string means same-origin": Vite drops empty env values entirely, so `VITE_API_BASE_URL=` is
- * indistinguishable from not setting it and would silently keep the fixtures. Because the value is
- * inlined at build time, it must be present when `vite build` runs, not when the bundle is served.
- */
-const apiBase = import.meta.env.VITE_API_BASE_URL
-
-/** Normalises the documented "same-origin" spellings to a blank prefix. */
-function resolveBase(value: string | undefined): string | undefined {
-  if (value === undefined) return undefined
-  const trimmed = value.trim()
-  if (trimmed === '' || trimmed === '/') return ''
-  return trimmed.replace(/\/+$/, '')
-}
-
-const base = resolveBase(apiBase)
+const apiMode = resolveApiMode(import.meta.env.VITE_API_BASE_URL)
 
 export const repository: MeshRepository =
-  base === undefined ? fixtureRepository : createHttpRepository(base)
+  apiMode.mode === 'fixture' ? fixtureRepository : createHttpRepository(apiMode.baseUrl)

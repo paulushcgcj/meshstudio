@@ -32,42 +32,42 @@ export const queryKeys = {
 export function folderOptions(path: ProjectAddress = '') {
   return queryOptions({
     queryKey: queryKeys.folder(path),
-    queryFn: () => repository.getFolder(path),
+    queryFn: ({ signal }) => repository.getFolder(path, signal),
   })
 }
 
 export function projectOptions(address: ProjectAddress) {
   return queryOptions({
     queryKey: queryKeys.project(address),
-    queryFn: () => repository.getProject(address),
+    queryFn: ({ signal }) => repository.getProject(address, signal),
   })
 }
 
 export function projectMetaOptions(address: ProjectAddress) {
   return queryOptions({
     queryKey: queryKeys.projectMeta(address),
-    queryFn: () => repository.getProjectMeta(address),
+    queryFn: ({ signal }) => repository.getProjectMeta(address, signal),
   })
 }
 
 export function filesOptions(address: ProjectAddress) {
   return queryOptions({
     queryKey: queryKeys.files(address),
-    queryFn: () => repository.getFiles(address),
+    queryFn: ({ signal }) => repository.getFiles(address, signal),
   })
 }
 
 export function infoMdOptions(address: ProjectAddress) {
   return queryOptions({
     queryKey: queryKeys.infoMd(address),
-    queryFn: () => repository.getInfoMd(address),
+    queryFn: ({ signal }) => repository.getInfoMd(address, signal),
   })
 }
 
 export function assemblyOptions(address: ProjectAddress) {
   return queryOptions({
     queryKey: queryKeys.assembly(address),
-    queryFn: () => repository.getAssembly(address),
+    queryFn: ({ signal }) => repository.getAssembly(address, signal),
   })
 }
 

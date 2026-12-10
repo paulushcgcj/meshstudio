@@ -11,8 +11,9 @@ interface ImportMetaEnv {
   /**
    * Base URL for the model service.
    *
-   * Unset means use the fixture repository. Empty means use same-origin `/api/v1`, which is how the
-   * dev and preview proxies reach the Go service.
+   * Unset means use the fixture repository. Use `"/"` for same-origin `/api/v1` requests through the
+   * dev/preview proxy. An empty value is treated as unset (with a warning) because Vite drops empty
+   * env values.
    */
   readonly VITE_API_BASE_URL?: string
 }
