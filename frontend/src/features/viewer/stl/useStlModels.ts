@@ -115,7 +115,7 @@ export function useStlModels(
       void (async () => {
         try {
           const url = repository.assetUrl(address, file.id)
-          const response = await fetch(url, { signal: controller.signal })
+          const response = await fetch(url, { signal: controller.signal, cache: 'no-store' })
           if (!response.ok) {
             throw new Error(`Failed to load model (${response.status} ${response.statusText})`)
           }
