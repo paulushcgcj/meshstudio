@@ -108,7 +108,7 @@ To check the work rather than just run it:
 
 ```bash
 npm run lint        # eslint, zero warnings allowed
-npm run test        # 118 unit tests
+npm run test        # unit + integration tests
 npm run build       # type-check and produce dist/
 ```
 
@@ -125,6 +125,7 @@ MESHSTUDIO_MODEL_ROOT=/path/to/your/stl-library go run ./cmd/meshstudio-server
 | `MESHSTUDIO_MODEL_ROOT` | `/mnt/nas/STL` | The folder holding your library |
 | `MESHSTUDIO_ADDR` | `:8080` | Where the service listens |
 | `MESHSTUDIO_EXCLUDE` | `mnemon,9-Downloads,to_ssd` | Top-level folders to ignore |
+| `MESHSTUDIO_BLENDER_BIN` / `MESHSTUDIO_BLENDER_IMAGE` | `blender` / *(off)* | `.blend` → GLB conversion: local Blender binary, or a pinned sandbox image (build with `docker build backend/deploy/blender`); without either, `.blend` assets answer `501 converter_unavailable` |
 
 Then tell the frontend where to find it:
 
@@ -138,8 +139,10 @@ building, since it is inlined at build time.
 
 ## Limits worth knowing
 
-- **STL renders; other formats are inventory only.** The viewport parses `.stl` bytes. `.3mf`, `.glb`
-  and `.obj` files are listed with their sizes and counts but cannot be displayed yet.
+- **Most model formats render; archives and CAD containers stay inventory.** The viewport parses
+  `.stl`, `.3mf`, `.obj`, `.glb`/`.gltf` in the browser, and `.blend` through a server-side GLB
+  conversion (needs Blender — see `backend/README.md`). `.zip`, `.step`, `.chitubox` and `.lys`
+  files are listed with their sizes but cannot be displayed yet.
 - **Metadata depth depends on what you saved.** Projects keep their information only if an `info.md`
   came with them; a folder without one still appears, just without source, author or license detail.
 - **It is a desktop-scale tool.** The layout assumes a wide viewport — fixed inspector rails over a
