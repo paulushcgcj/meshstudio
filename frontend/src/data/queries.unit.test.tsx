@@ -59,7 +59,9 @@ describe('hooks against the fixture seam', () => {
     const { result } = renderHook(() => useProjectFiles('/3d-printing/makerworld/3381811'), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data).toHaveLength(8)
+    const items = result.current.data?.pages.flatMap((page) => page.items) ?? []
+    expect(items).toHaveLength(8)
+    expect(result.current.hasNextPage).toBe(false)
   })
 
   it('resolves project metadata', async () => {

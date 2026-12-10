@@ -38,12 +38,19 @@ function ViewerRoute() {
     )
   }
 
+  const allFiles = files.data.pages.flatMap((page) => page.items)
+
   return (
     <ViewerWorkspace
       key={address}
       address={address}
-      files={files.data}
+      files={allFiles}
       meta={meta.data}
+      hasMoreFiles={files.hasNextPage}
+      isLoadingMoreFiles={files.isFetchingNextPage}
+      onLoadMoreFiles={() => {
+        void files.fetchNextPage()
+      }}
       onNavigateFolders={() => window.location.assign('/folders')}
     />
   )

@@ -88,6 +88,25 @@ export interface ProjectFile {
   }
 }
 
+/** Options for a paginated project-file listing. */
+export interface ProjectFilesPageOptions {
+  /** Opaque cursor returned by the previous page (decimal offset string). */
+  readonly cursor?: string
+  /** Maximum number of items to return (1..500). */
+  readonly limit?: number
+}
+
+/** One page of a project's file listing (offset/cursor paginated). */
+export interface ProjectFilesPage {
+  readonly items: readonly ProjectFile[]
+  /** Opaque cursor for the next page, or null when there is no next page. */
+  readonly nextCursor: string | null
+  /** Total file count when known; null when the listing did not do a full walk. */
+  readonly total: number | null
+  /** True only when a hard safety cap truncated the listing. */
+  readonly truncated: boolean
+}
+
 /** Project folder as listed in the directory tree. */
 export interface ProjectSummary {
   readonly designId: string

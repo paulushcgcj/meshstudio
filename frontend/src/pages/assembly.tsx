@@ -67,10 +67,11 @@ function AssemblyRoute() {
   const files = useProjectFiles(address)
   const meta = useProjectMeta(address)
 
-  const derived = useMemo(
-    () => (files.data ? partsFromFiles(files.data) : []),
+  const allFiles = useMemo(
+    () => files.data?.pages.flatMap((page) => page.items) ?? [],
     [files.data],
   )
+  const derived = useMemo(() => partsFromFiles(allFiles), [allFiles])
 
   if (meta.isPending || files.isPending) return <ScreenFallback state="pending" />
   if (meta.error || files.error) {
@@ -84,7 +85,8 @@ function AssemblyRoute() {
   }
 
   const parts = assembly.data?.parts ?? derived
-  if (parts.length === 0) {
+  const canLoadMoreFiles = !assembly.data && files.hasNextPage
+  if (parts.length === 0 && !canLoadMoreFiles) {
     return (
       <ScreenFallback
         state="error"
@@ -103,6 +105,11 @@ function AssemblyRoute() {
       initialXYCompensationMm={
         assembly.data?.defaults.xyContourCompensationMm ?? DEFAULT_XY_COMP_MM
       }
+      hasMoreFiles={canLoadMoreFiles}
+      isLoadingMoreFiles={files.isFetchingNextPage}
+      onLoadMoreFiles={() => {
+        void files.fetchNextPage()
+      }}
     />
   )
 }

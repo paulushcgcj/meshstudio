@@ -7,13 +7,14 @@
  *
  * @module data/queries
  */
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { repository } from './repository'
 import type { ProjectAddress } from './types'
 import type {
   AssemblyPlan,
   FolderNode,
   ProjectFile,
+  ProjectFilesPage,
   ProjectMeta,
   ProjectSummary,
 } from './types'
@@ -50,12 +51,18 @@ export function projectMetaOptions(address: ProjectAddress) {
   })
 }
 
-export function filesOptions(address: ProjectAddress) {
-  return queryOptions({
+export function filesInfiniteOptions(address: ProjectAddress) {
+  return infiniteQueryOptions({
     queryKey: queryKeys.files(address),
-    queryFn: ({ signal }) => repository.getFiles(address, signal),
+    queryFn: ({ signal, pageParam }) =>
+      repository.getFiles(address, signal, { cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   })
 }
+
+// Back-compat name used internally before pagination.
+export const filesOptions = filesInfiniteOptions
 
 export function infoMdOptions(address: ProjectAddress) {
   return queryOptions({
@@ -86,9 +93,9 @@ export function useProjectMeta(address: ProjectAddress) {
   return useQuery(projectMetaOptions(address))
 }
 
-/** File list the viewer overlays selection state on. */
+/** Paginated file list the viewer overlays selection state on. */
 export function useProjectFiles(address: ProjectAddress) {
-  return useQuery(filesOptions(address))
+  return useInfiniteQuery(filesInfiniteOptions(address))
 }
 
 export function useInfoMd(address: ProjectAddress) {
@@ -115,4 +122,4 @@ export function describeResult<T>(query: {
   return { status: 'success', data: query.data as T }
 }
 
-export type { AssemblyPlan, FolderNode, ProjectFile, ProjectMeta, ProjectSummary }
+export type { AssemblyPlan, FolderNode, ProjectFile, ProjectFilesPage, ProjectMeta, ProjectSummary }

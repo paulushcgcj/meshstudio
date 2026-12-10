@@ -71,17 +71,39 @@ describe('fixtureRepository', () => {
   })
 
   it('serves the eight files of the featured folder', async () => {
-    const files = await fixtureRepository.getFiles(FEATURED)
+    const page = await fixtureRepository.getFiles(FEATURED)
 
-    expect(files).toHaveLength(8)
-    expect(files.filter((f) => f.kind === 'model')).toHaveLength(5)
-    expect(files.filter((f) => f.kind === 'image')).toHaveLength(3)
+    expect(page.items).toHaveLength(8)
+    expect(page.nextCursor).toBeNull()
+    expect(page.total).toBeNull()
+    expect(page.truncated).toBe(false)
+    expect(page.items.filter((f) => f.kind === 'model')).toHaveLength(5)
+    expect(page.items.filter((f) => f.kind === 'image')).toHaveLength(3)
+  })
+
+  it('paginates files with cursor and limit', async () => {
+    const first = await fixtureRepository.getFiles(FEATURED, undefined, { limit: 2 })
+    expect(first.items).toHaveLength(2)
+    expect(first.nextCursor).toBe('2')
+    expect(first.total).toBeNull()
+    expect(first.truncated).toBe(false)
+
+    const second = await fixtureRepository.getFiles(FEATURED, undefined, {
+      cursor: first.nextCursor ?? undefined,
+      limit: 2,
+    })
+    expect(second.items).toHaveLength(2)
+    expect(second.nextCursor).toBe('4')
+
+    const rest = await fixtureRepository.getFiles(FEATURED, undefined, { cursor: '6', limit: 10 })
+    expect(rest.items).toHaveLength(2)
+    expect(rest.nextCursor).toBeNull()
   })
 
   it('reclassifies the mockups’ mislabelled containers by filename', async () => {
-    const files = await fixtureRepository.getFiles(FEATURED)
-    const threeMf = files.find((f) => f.name === 'HueForge Frame Elements V2.3mf')
-    const glb = files.find((f) => f.name === '3848037-preview.glb')
+    const { items } = await fixtureRepository.getFiles(FEATURED)
+    const threeMf = items.find((f) => f.name === 'HueForge Frame Elements V2.3mf')
+    const glb = items.find((f) => f.name === '3848037-preview.glb')
 
     expect(threeMf?.format).toBe('3mf')
     expect(glb?.format).toBe('glb')
@@ -89,9 +111,9 @@ describe('fixtureRepository', () => {
   })
 
   it('marks only true STL bytes as loadable', async () => {
-    const files = await fixtureRepository.getFiles(FEATURED)
+    const { items } = await fixtureRepository.getFiles(FEATURED)
 
-    for (const file of files.filter((f) => f.kind === 'model')) {
+    for (const file of items.filter((f) => f.kind === 'model')) {
       expect(file.renderable).toBe(file.format === 'stl')
     }
   })
@@ -189,16 +211,33 @@ describe('httpRepository', () => {
   })
 
   it('re-derives format, kind and renderable instead of trusting the payload', async () => {
-    stubFetch([
-      { id: 'a.stl', name: 'a.stl', kind: 'image', format: 'png', sizeBytes: 10, renderable: true },
-      { id: 'b.3mf', name: 'b.3mf', kind: 'model', format: 'stl', sizeBytes: 20, renderable: true },
-    ])
+    stubFetch({
+      items: [
+        { id: 'a.stl', name: 'a.stl', kind: 'image', format: 'png', sizeBytes: 10, renderable: true },
+        { id: 'b.3mf', name: 'b.3mf', kind: 'model', format: 'stl', sizeBytes: 20, renderable: true },
+      ],
+      nextCursor: null,
+      total: null,
+      truncated: false,
+    })
 
-    const files = await createHttpRepository('').getFiles('/x')
+    const page = await createHttpRepository('').getFiles('/x')
 
     // A server that mislabels a file cannot put an image in the 3D scene or hand a 3MF to STLLoader.
-    expect(files.map((f) => f.kind)).toEqual(['model', 'model'])
-    expect(files.map((f) => f.renderable)).toEqual([true, false])
+    expect(page.items.map((f) => f.kind)).toEqual(['model', 'model'])
+    expect(page.items.map((f) => f.renderable)).toEqual([true, false])
+    expect(page.nextCursor).toBeNull()
+  })
+
+  it('sends limit and cursor when requesting a files page', async () => {
+    const calls = stubFetch({ items: [], nextCursor: null, total: null, truncated: false })
+
+    await createHttpRepository('').getFiles('/x', undefined, { limit: 50, cursor: '200' })
+
+    expect(calls[0]).toContain('/api/v1/project/files?')
+    expect(calls[0]).toContain('path=%2Fx')
+    expect(calls[0]).toContain('limit=50')
+    expect(calls[0]).toContain('cursor=200')
   })
 
   it('translates problem+json failures into typed errors', async () => {
@@ -235,7 +274,7 @@ describe('httpRepository', () => {
   })
 
   it('prefixes every request when given an absolute base', async () => {
-    const calls = stubFetch([])
+    const calls = stubFetch({ items: [], nextCursor: null, total: null, truncated: false })
 
     await createHttpRepository('http://127.0.0.1:8080').getFiles('/x')
 

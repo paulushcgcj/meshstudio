@@ -31,6 +31,9 @@ export interface ViewerWorkspaceProps {
   readonly address: string
   readonly files: readonly ProjectFile[]
   readonly meta: ProjectMeta
+  readonly hasMoreFiles?: boolean
+  readonly isLoadingMoreFiles?: boolean
+  readonly onLoadMoreFiles?: () => void
   readonly onNavigateFolders: () => void
 }
 
@@ -66,7 +69,15 @@ const ToolToggle: FC<{
 )
 
 /** Canvas, floating rails and top chrome for one project's 3D inspection session. */
-export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({ address, files, meta, onNavigateFolders }) => {
+export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
+  address,
+  files,
+  meta,
+  hasMoreFiles = false,
+  isLoadingMoreFiles = false,
+  onLoadMoreFiles,
+  onNavigateFolders,
+}) => {
   const models = useMemo(() => files.filter((file) => file.kind === 'model'), [files])
 
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
@@ -313,6 +324,9 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({ address, files, meta
         activeImageId={activeImageId}
         onSelectFile={handleSelectFile}
         onLoadInfoMdFile={handleLoadInfoMdFile}
+        hasNextPage={hasMoreFiles}
+        isFetchingNextPage={isLoadingMoreFiles}
+        onLoadMore={onLoadMoreFiles}
       />
 
       <TransformToolsCard

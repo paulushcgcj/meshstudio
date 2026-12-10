@@ -33,6 +33,9 @@ export interface AssemblyStudioProps {
   readonly parts: readonly AssemblyPart[]
   readonly snapMm: number
   readonly initialXYCompensationMm: number
+  readonly hasMoreFiles?: boolean
+  readonly isLoadingMoreFiles?: boolean
+  readonly onLoadMoreFiles?: () => void
 }
 
 const DRAG_SCALE = 0.012
@@ -65,6 +68,9 @@ export const AssemblyStudio: FC<AssemblyStudioProps> = ({
   parts,
   snapMm,
   initialXYCompensationMm,
+  hasMoreFiles = false,
+  isLoadingMoreFiles = false,
+  onLoadMoreFiles,
 }) => {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     () => new Set(parts.filter((part) => part.initiallySelected).map((part) => part.id)),
@@ -295,6 +301,24 @@ export const AssemblyStudio: FC<AssemblyStudioProps> = ({
             )
           })}
         </ul>
+        {hasMoreFiles ? (
+          <div className="pt-gutter-xs">
+            <button
+              type="button"
+              onClick={onLoadMoreFiles}
+              disabled={isLoadingMoreFiles || !onLoadMoreFiles}
+              className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change disabled:opacity-50"
+            >
+              <Icon
+                name={isLoadingMoreFiles ? 'progress_activity' : 'expand_more'}
+                className="text-[16px] text-light-primary"
+              />
+              <span className="font-label text-label-md">
+                {isLoadingMoreFiles ? 'Loading more…' : 'Load more files'}
+              </span>
+            </button>
+          </div>
+        ) : null}
       </PanelRail>
 
       <PanelRail ariaLabel="Alignment controls" side="right" variant="action">

@@ -19,6 +19,8 @@ import type {
   FolderNode,
   ProjectAddress,
   ProjectFile,
+  ProjectFilesPage,
+  ProjectFilesPageOptions,
   ProjectMeta,
   ProjectSummary,
 } from './types'
@@ -47,8 +49,12 @@ export interface MeshRepository {
   getProject(address: ProjectAddress, signal?: AbortSignal): Promise<ProjectSummary>
   /** Header/breadcrumb metadata for one project. */
   getProjectMeta(address: ProjectAddress, signal?: AbortSignal): Promise<ProjectMeta>
-  /** Files inside a project folder. */
-  getFiles(address: ProjectAddress, signal?: AbortSignal): Promise<readonly ProjectFile[]>
+  /** One page of files inside a project folder. */
+  getFiles(
+    address: ProjectAddress,
+    signal?: AbortSignal,
+    options?: ProjectFilesPageOptions,
+  ): Promise<ProjectFilesPage>
   /** Raw `info.md` text for a project. */
   getInfoMd(address: ProjectAddress, signal?: AbortSignal): Promise<string>
   /** Declared assembly, or `assembly_not_found`. */
@@ -195,11 +201,41 @@ Imported from **${summary.platform}** by ${summary.author}, last updated ${summa
 No description was captured for this folder.`
 }
 
+function parseCursor(cursor: string | undefined): number {
+  if (cursor === undefined || cursor === '') return 0
+  const value = Number(cursor)
+  if (!Number.isInteger(value) || value < 0 || String(value) !== cursor) {
+    throw new Error(`invalid cursor: ${cursor}`)
+  }
+  return value
+}
+
+function clampLimit(limit: number | undefined): number {
+  if (limit === undefined) return 200
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+    throw new Error(`invalid limit: ${String(limit)}`)
+  }
+  return limit
+}
+
 export const fixtureRepository: MeshRepository = {
   getFolder: (path) => defer(() => fixtureFolder(path)),
   getProject: (address) => defer(() => requireSummary(address)),
   getProjectMeta: (address) => defer(() => fixtureMeta(address)),
-  getFiles: (address) => defer(() => fixtures.filesFor(requireSummary(address).designId)),
+  getFiles: (address, _signal, options) =>
+    defer(() => {
+      const files = fixtures.filesFor(requireSummary(address).designId)
+      const offset = parseCursor(options?.cursor)
+      const limit = clampLimit(options?.limit)
+      const items = files.slice(offset, offset + limit)
+      const nextOffset = offset + items.length
+      return {
+        items,
+        nextCursor: nextOffset < files.length ? String(nextOffset) : null,
+        total: null,
+        truncated: false,
+      }
+    }),
   getInfoMd: (address) =>
     defer(() => {
       const summary = requireSummary(address)
@@ -239,6 +275,14 @@ interface WireFile {
   readonly boundingBoxMm?: { x: number; y: number; z: number }
   readonly widthPx?: number
   readonly heightPx?: number
+}
+
+/** Server envelope for paginated project files. */
+interface WireProjectFilesPage {
+  readonly items?: readonly WireFile[]
+  readonly nextCursor?: string | null
+  readonly total?: number | null
+  readonly truncated?: boolean
 }
 
 /**
@@ -342,10 +386,22 @@ export function createHttpRepository(base = ''): MeshRepository {
       ])
       return completeMeta(meta, summary)
     },
-    getFiles: (address, signal) =>
-      get<readonly WireFile[]>('/api/v1/project/files', { path: at(address) }, 'project_not_found', signal).then(
-        (files) => files.map(normalizeFile),
-      ),
+    getFiles: (address, signal, options) =>
+      get<WireProjectFilesPage>(
+        '/api/v1/project/files',
+        {
+          path: at(address),
+          limit: options?.limit === undefined ? undefined : String(options.limit),
+          cursor: options?.cursor,
+        },
+        'project_not_found',
+        signal,
+      ).then((page) => ({
+        items: (page.items ?? []).map(normalizeFile),
+        nextCursor: page.nextCursor ?? null,
+        total: page.total ?? null,
+        truncated: page.truncated ?? false,
+      })),
     getInfoMd: async (address, signal) => {
       try {
         return await getText(client, '/api/v1/project/info', { path: at(address) }, signal)

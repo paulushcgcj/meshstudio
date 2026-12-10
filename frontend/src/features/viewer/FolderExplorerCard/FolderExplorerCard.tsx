@@ -21,6 +21,9 @@ export interface FolderExplorerCardProps {
   readonly activeImageId: string | null
   readonly onSelectFile: (file: ProjectFile) => void
   readonly onLoadInfoMdFile: (file: File) => void
+  readonly hasNextPage?: boolean
+  readonly isFetchingNextPage?: boolean
+  readonly onLoadMore?: () => void
 }
 
 /**
@@ -70,6 +73,9 @@ export const FolderExplorerCard: FC<FolderExplorerCardProps> = ({
   activeImageId,
   onSelectFile,
   onLoadInfoMdFile,
+  hasNextPage = false,
+  isFetchingNextPage = false,
+  onLoadMore,
 }) => {
   const totalMB = files.reduce((sum, file) => sum + toDisplayMB(file.sizeBytes), 0)
 
@@ -181,6 +187,25 @@ export const FolderExplorerCard: FC<FolderExplorerCardProps> = ({
           )
         })}
       </ul>
+
+      {hasNextPage ? (
+        <div className="pt-gutter-xs">
+          <button
+            type="button"
+            onClick={onLoadMore}
+            disabled={isFetchingNextPage || !onLoadMore}
+            className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change disabled:opacity-50"
+          >
+            <Icon
+              name={isFetchingNextPage ? 'progress_activity' : 'expand_more'}
+              className="text-[16px] text-light-primary"
+            />
+            <span data-design-text-token="label-md">
+              {isFetchingNextPage ? 'Loading more…' : 'Load more files'}
+            </span>
+          </button>
+        </div>
+      ) : null}
 
       <div className="pt-gutter-xs border-t border-light-outline-variant">
         <label
