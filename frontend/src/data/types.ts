@@ -8,10 +8,31 @@
  */
 
 /** Container format, derived from the filename — never trusted from a `type` field. */
-export type MeshFormat = 'stl' | '3mf' | 'glb' | 'gltf' | 'png' | 'jpg' | 'md' | 'txt' | 'unknown'
+export type MeshFormat =
+  | 'stl'
+  | '3mf'
+  | 'glb'
+  | 'gltf'
+  | 'obj'
+  | 'step'
+  | 'chitubox'
+  | 'lys'
+  | 'zip'
+  | 'png'
+  | 'jpg'
+  | 'webp'
+  | 'md'
+  | 'txt'
+  | 'unknown'
 
-/** Top-level discriminator the UI branches on. */
-export type FileKind = 'model' | 'image' | 'document'
+/**
+ * Top-level discriminator the UI branches on.
+ *
+ * `archive` is a real category, not a catch-all: the surveyed library holds 238 `.zip` bundles that
+ * are neither renderable nor viewable in the canvas, so the viewer must be able to say "inventory"
+ * without pretending they are models.
+ */
+export type FileKind = 'model' | 'image' | 'document' | 'archive'
 
 /** Where a project folder came from. */
 export type Platform = 'makerworld' | 'printables' | 'local-cad'
@@ -21,6 +42,16 @@ export type ProjectStatus = 'inbox' | 'printed' | 'archived'
 
 /** Arrangement presets offered by the Assembly Studio. */
 export type ArrangementMode = 'assembled' | 'diagonal' | 'exploded'
+
+/**
+ * Root-relative library path, e.g. `/Household/A6 Notepad for Ultimate DND Players Kit`.
+ *
+ * This is how the service addresses a project. It is NOT the design id: the real library's folder
+ * names are titles that are neither unique nor ids, and the id (`designId`) is a display field
+ * resolved from `info.md`, a ` - <digits>` suffix, or the folder name. URLs carry this value in the
+ * `project` search parameter.
+ */
+export type ProjectAddress = string
 
 /** Scene-space offset. Values are scene units, not millimetres — see `MM_PER_SCENE_UNIT`. */
 export interface Vec3 {
@@ -91,6 +122,8 @@ export interface ProjectMeta {
 export interface CategoryNode {
   readonly id: string
   readonly name: string
+  /** Root-relative path, used to request this category's own listing. */
+  readonly path: ProjectAddress
   readonly subcategoryCount: number
   readonly projectCount: number
   readonly children: {
@@ -103,6 +136,7 @@ export interface CategoryNode {
 export interface FolderNode {
   readonly id: string
   readonly name: string
+  /** Breadcrumb segments from the workspace root; empty for the root itself. */
   readonly path: readonly string[]
   readonly categories: readonly CategoryNode[]
   readonly projects: readonly ProjectSummary[]
@@ -172,11 +206,25 @@ export function formatFromName(name: string): MeshFormat {
       return 'glb'
     case 'gltf':
       return 'gltf'
+    // Slicer and CAD containers the surveyed library actually contains (obj 202, chitubox 67).
+    case 'obj':
+      return 'obj'
+    case 'step':
+    case 'stp':
+      return 'step'
+    case 'chitubox':
+      return 'chitubox'
+    case 'lys':
+      return 'lys'
+    case 'zip':
+      return 'zip'
     case 'png':
       return 'png'
     case 'jpg':
     case 'jpeg':
       return 'jpg'
+    case 'webp':
+      return 'webp'
     case 'md':
       return 'md'
     case 'txt':
@@ -188,8 +236,10 @@ export function formatFromName(name: string): MeshFormat {
 
 /** Kind from format, so a mislabelled `type` in source data cannot put an image in the 3D scene. */
 export function kindFromFormat(format: MeshFormat): FileKind {
-  if (format === 'png' || format === 'jpg') return 'image'
+  if (format === 'png' || format === 'jpg' || format === 'webp') return 'image'
   if (format === 'md' || format === 'txt') return 'document'
+  // Archives are neither renderable nor viewable in the canvas; they are inventory.
+  if (format === 'zip') return 'archive'
   return 'model'
 }
 

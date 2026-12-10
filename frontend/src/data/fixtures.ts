@@ -228,6 +228,7 @@ const FOLDER_TREE_SOURCE: FolderNode = {
     {
       id: 'cat-hueforge',
       name: 'HueForge & Wall Art',
+      path: '/3d-printing/HueForge & Wall Art',
       subcategoryCount: 2,
       projectCount: 4,
       children: {
@@ -235,6 +236,7 @@ const FOLDER_TREE_SOURCE: FolderNode = {
           {
             id: 'cat-frames',
             name: 'Parametric Frames',
+            path: '/3d-printing/HueForge & Wall Art/Parametric Frames',
             subcategoryCount: 0,
             projectCount: 2,
             children: { categories: [], projects: [] },
@@ -242,6 +244,7 @@ const FOLDER_TREE_SOURCE: FolderNode = {
           {
             id: 'cat-lithophanes',
             name: 'Lithophanes & Backlit',
+            path: '/3d-printing/HueForge & Wall Art/Lithophanes & Backlit',
             subcategoryCount: 0,
             projectCount: 2,
             children: { categories: [], projects: [] },
@@ -253,6 +256,7 @@ const FOLDER_TREE_SOURCE: FolderNode = {
     {
       id: 'cat-printer-mods',
       name: 'Printer Mods & Enclosures',
+      path: '/3d-printing/Printer Mods & Enclosures',
       subcategoryCount: 3,
       projectCount: 6,
       children: { categories: [], projects: [CABLE_CHAIN_SUMMARY, VORON_SUMMARY] },
@@ -260,6 +264,7 @@ const FOLDER_TREE_SOURCE: FolderNode = {
     {
       id: 'cat-workshop',
       name: 'Workshop & Gridfinity',
+      path: '/3d-printing/Workshop & Gridfinity',
       subcategoryCount: 1,
       projectCount: 5,
       children: { categories: [], projects: [GRIDFINITY_SUMMARY] },
