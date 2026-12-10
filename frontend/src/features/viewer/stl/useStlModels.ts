@@ -59,15 +59,13 @@ export function useStlModels(
     wantedRef.current = wanted
   }, [wanted])
 
-  // Dispose any remaining geometries on unmount.
+  // Abort in-flight fetches on unmount. Geometries are disposed on state transitions
+  // (deselect/replace) so StrictMode's simulated unmount/remount does not invalidate preserved state.
   useEffect(() => {
     const controllers = controllersRef.current
     return () => {
       for (const controller of controllers.values()) controller.abort()
       controllers.clear()
-      for (const state of Object.values(statesRef.current)) {
-        disposeState(state)
-      }
     }
   }, [])
 
@@ -99,11 +97,20 @@ export function useStlModels(
 
     // Start loads for newly wanted files.
     for (const file of currentWanted) {
-      if (statesRef.current[file.id] || controllersRef.current.has(file.id)) continue
+      const existing = statesRef.current[file.id]
+      if (controllersRef.current.has(file.id)) continue
+      // Restart stale "loading" entries left behind by StrictMode cleanup (state preserved, controller gone).
+      if (existing?.status === 'ready' || existing?.status === 'error') continue
 
       const controller = new AbortController()
       controllersRef.current.set(file.id, controller)
-      setStates((prev) => (prev[file.id] ? prev : { ...prev, [file.id]: { status: 'loading' } }))
+      setStates((prev) => {
+        const cur = prev[file.id]
+        if (cur?.status === 'ready' || (cur?.status === 'loading' && controllersRef.current.get(file.id) === controller)) {
+          return prev
+        }
+        return { ...prev, [file.id]: { status: 'loading' } }
+      })
 
       void (async () => {
         try {
