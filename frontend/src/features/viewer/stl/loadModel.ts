@@ -25,10 +25,17 @@ function makeDefaultMaterial(): MeshStandardMaterial {
 
 /** True when the format can be loaded as a 3D model in the browser. */
 export function isRenderableModelFormat(format: MeshFormat): boolean {
-  // BLEND has no browser parser; the backend serves it as a GLB conversion,
-  // so the loader treats blend bytes as glTF once the asset endpoint agrees.
+  // BLEND/SCAD have no browser parsers; the backend serves them as GLB/STL
+  // conversions, so once the asset endpoint agrees the bytes are a format
+  // this module understands.
   return (
-    format === 'stl' || format === 'obj' || format === '3mf' || format === 'glb' || format === 'gltf' || format === 'blend'
+    format === 'stl' ||
+    format === 'obj' ||
+    format === '3mf' ||
+    format === 'glb' ||
+    format === 'gltf' ||
+    format === 'blend' ||
+    format === 'scad'
   )
 }
 
@@ -153,7 +160,9 @@ export async function prepareModel(
 ): Promise<Object3D> {
   let object: Object3D
   switch (format) {
+    // .scad arrives as OpenSCAD's STL render (Z-up, same as authored STL).
     case 'stl':
+    case 'scad':
       object = objectFromGeometry(parseStl(arrayBuffer))
       applyZUpToYUp(object)
       break

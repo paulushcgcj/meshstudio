@@ -23,6 +23,10 @@ func newTestRouter(t *testing.T, corsOrigin string) (http.Handler, *testtree.Tre
 }
 
 func newTestRouterBlend(t *testing.T, corsOrigin string, blend *convert.Converter) (http.Handler, *testtree.Tree) {
+	return newTestRouterConv(t, corsOrigin, blend, nil)
+}
+
+func newTestRouterConv(t *testing.T, corsOrigin string, blend, scad *convert.Converter) (http.Handler, *testtree.Tree) {
 	t.Helper()
 	tr := testtree.Standard(t)
 	repo, err := library.New(tr.Root(), []string{"mnemon"})
@@ -30,7 +34,7 @@ func newTestRouterBlend(t *testing.T, corsOrigin string, blend *convert.Converte
 		t.Fatalf("library.New: %v", err)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return NewRouter(repo, blend, corsOrigin, log), tr
+	return NewRouter(repo, blend, scad, corsOrigin, log), tr
 }
 
 func do(t *testing.T, h http.Handler, method, target string, headers map[string]string) *httptest.ResponseRecorder {
@@ -720,5 +724,39 @@ func TestSearchEndpoint(t *testing.T) {
 	rec = get(t, h, "/api/v1/search?q=goku&bogus=1")
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("unknown param status = %d, want 400", rec.Code)
+	}
+}
+
+// TestScadAsset mirrors the blend case: 501 without a converter, cached STL
+// bytes served for .scad requests.
+func TestScadAsset(t *testing.T) {
+	h, tr := newTestRouter(t, "")
+	tr.Write(testtree.GokuRel+"/bracket.scad", "cube(20);")
+	rec := get(t, h, "/api/v1/project/asset?path="+url.QueryEscape(testtree.GokuRel)+"&file=bracket.scad")
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("no-converter status = %d, want 501 (body %s)", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "converter_unavailable") {
+		t.Errorf("body = %s, want converter_unavailable", rec.Body.String())
+	}
+
+	dir := t.TempDir()
+	stub := filepath.Join(dir, "fake-openscad")
+	script := "#!/bin/sh\nprev=\"\"\nfor a in \"$@\"; do if [ \"$prev\" = \"-o\" ]; then printf 'STL!' > \"$a\"; fi; prev=\"$a\"; done\n"
+	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	scad := convert.NewScad(convert.Options{Bin: stub, Dir: filepath.Join(dir, "cache")})
+	h2, tr2 := newTestRouterConv(t, "", nil, scad)
+	tr2.Write(testtree.GokuRel+"/bracket.scad", "cube(20);")
+	rec = get(t, h2, "/api/v1/project/asset?path="+url.QueryEscape(testtree.GokuRel)+"&file=bracket.scad")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Content-Type"); got != "model/stl" {
+		t.Errorf("content-type = %q, want model/stl", got)
+	}
+	if rec.Body.String() != "STL!" {
+		t.Errorf("body = %q, want the rendered bytes", rec.Body.String())
 	}
 }

@@ -62,23 +62,51 @@ out = sys.argv[sys.argv.index("--") + 1]
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 `
 
-// Converter caches .blend -> .glb conversions on disk, keyed by content
-// identity (path, mtime, size) so an edited .blend reconverts automatically.
+// Converter caches source -> mesh conversions on disk, keyed by content
+// identity (path, mtime, size) so an edited source reconverts automatically.
+// It serves two tools: Blender (.blend -> GLB) and OpenSCAD (.scad -> STL).
 type Converter struct {
 	bin     string
 	image   string
 	dir     string
 	timeout time.Duration
+	tool    tool
 
 	mu    sync.Mutex
 	locks map[string]*sync.Mutex
 }
 
-// New builds a Converter from Options, applying defaults.
+type tool int
+
+const (
+	toolBlender tool = iota
+	toolOpenSCAD
+)
+
+// New builds a Blender -> GLB converter from Options, applying defaults.
 func New(opts Options) *Converter {
+	return newConverter(toolBlender, "blender", opts)
+}
+
+// NewScad builds an OpenSCAD -> STL converter. Defaults match New except the
+// binary ("openscad") and the timeout, because CSG rendering of complex
+// parametric models can take an order of magnitude longer than a Blender
+// export; the same MESHSTUDIO_CONVERT_TIMEOUT still overrides both.
+func NewScad(opts Options) *Converter {
+	c := newConverter(toolOpenSCAD, "openscad", opts)
+	if opts.Timeout <= 0 {
+		c.timeout = DefaultScadTimeout
+	}
+	return c
+}
+
+// DefaultScadTimeout bounds one OpenSCAD CSG render (vs 120s for Blender).
+const DefaultScadTimeout = 300 * time.Second
+
+func newConverter(kind tool, defaultBin string, opts Options) *Converter {
 	bin := opts.Bin
 	if bin == "" {
-		bin = "blender"
+		bin = defaultBin
 	}
 	dir := opts.Dir
 	if dir == "" {
@@ -92,7 +120,7 @@ func New(opts Options) *Converter {
 	if timeout <= 0 {
 		timeout = DefaultTimeout
 	}
-	return &Converter{bin: bin, image: opts.Image, dir: dir, timeout: timeout, locks: map[string]*sync.Mutex{}}
+	return &Converter{bin: bin, image: opts.Image, dir: dir, timeout: timeout, tool: kind, locks: map[string]*sync.Mutex{}}
 }
 
 // Available reports whether a converter can run right now. Checked per request
@@ -111,12 +139,26 @@ func (c *Converter) Available() bool {
 // participate in the cache key; callers pass the source stat they already
 // collected.
 func (c *Converter) GLB(ctx context.Context, blendPath string, blendModTime time.Time, blendSize int64) (string, error) {
+	return c.run(ctx, blendPath, blendModTime, blendSize, "glb")
+}
+
+// STL returns a path to STL bytes rendered from scadPath (OpenSCAD CSG). The
+// same content-keyed cache and run-mode rules as GLB apply.
+func (c *Converter) STL(ctx context.Context, scadPath string, scadModTime time.Time, scadSize int64) (string, error) {
+	return c.run(ctx, scadPath, scadModTime, scadSize, "stl")
+}
+
+func (c *Converter) run(ctx context.Context, srcPath string, srcModTime time.Time, srcSize int64, outExt string) (string, error) {
 	if !c.Available() {
-		return "", fmt.Errorf("%w: install Blender or configure MESHSTUDIO_BLENDER_IMAGE", ErrUnavailable)
+		hint := "install Blender or configure MESHSTUDIO_BLENDER_IMAGE"
+		if c.tool == toolOpenSCAD {
+			hint = "install OpenSCAD or configure MESHSTUDIO_OPENSCAD_IMAGE"
+		}
+		return "", fmt.Errorf("%w: %s", ErrUnavailable, hint)
 	}
 
-	key := cacheKey(blendPath, blendModTime, blendSize)
-	out := filepath.Join(c.dir, key+".glb")
+	key := cacheKey(srcPath, srcModTime, srcSize)
+	out := filepath.Join(c.dir, key+"."+outExt)
 	if st, err := os.Stat(out); err == nil && st.Size() > 0 {
 		return out, nil
 	}
@@ -132,9 +174,9 @@ func (c *Converter) GLB(ctx context.Context, blendPath string, blendModTime time
 	if err := os.MkdirAll(c.dir, 0o755); err != nil {
 		return "", fmt.Errorf("create convert cache dir: %w", err)
 	}
-	tmp, err := os.CreateTemp(c.dir, key+"-*.glb")
+	tmp, err := os.CreateTemp(c.dir, key+"-*."+outExt)
 	if err != nil {
-		return "", fmt.Errorf("create temp glb: %w", err)
+		return "", fmt.Errorf("create temp output: %w", err)
 	}
 	tmpName := tmp.Name()
 	_ = tmp.Close()
@@ -145,52 +187,61 @@ func (c *Converter) GLB(ctx context.Context, blendPath string, blendModTime time
 
 	var stderr []byte
 	if c.image != "" {
-		stderr, err = c.runDocker(ctx, blendPath, tmpName)
+		stderr, err = c.runDocker(ctx, srcPath, tmpName)
 	} else {
-		stderr, err = c.runLocal(ctx, blendPath, tmpName)
+		stderr, err = c.runLocal(ctx, srcPath, tmpName)
 	}
 	if ctx.Err() == context.DeadlineExceeded {
-		return "", fmt.Errorf("%w: blender timed out after %s", ErrFailed, c.timeout)
+		return "", fmt.Errorf("%w: converter timed out after %s", ErrFailed, c.timeout)
 	}
 	if err != nil {
 		return "", fmt.Errorf("%w: %v: %s", ErrFailed, err, tail(string(stderr), 400))
 	}
 	st, err := os.Stat(tmpName)
 	if err != nil || st.Size() == 0 {
-		return "", fmt.Errorf("%w: blender produced no output: %s", ErrFailed, tail(string(stderr), 400))
+		return "", fmt.Errorf("%w: converter produced no output: %s", ErrFailed, tail(string(stderr), 400))
 	}
 	if err := os.Rename(tmpName, out); err != nil {
-		return "", fmt.Errorf("publish cached glb: %w", err)
+		return "", fmt.Errorf("publish cached output: %w", err)
 	}
 	return out, nil
 }
 
-// runLocal executes a host Blender. --disable-autoexec keeps Python embedded
-// in the .blend from running at startup; our export runs via --python-expr.
-func (c *Converter) runLocal(ctx context.Context, blendPath, outPath string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, c.bin,
-		"-b", blendPath,
-		"--disable-autoexec",
-		"--python-expr", glbExportScript,
-		"--", outPath,
-	)
+// runLocal executes the host binary. Blender gets --disable-autoexec (a
+// .blend can carry Python that runs at startup); OpenSCAD receives only
+// "-o out in" — its language has no code-execution vector, though $fs file
+// reads stay possible, which is what the docker mode contains.
+func (c *Converter) runLocal(ctx context.Context, srcPath, outPath string) ([]byte, error) {
+	var args []string
+	if c.tool == toolOpenSCAD {
+		args = []string{"-o", outPath, srcPath}
+	} else {
+		args = []string{"-b", srcPath, "--disable-autoexec", "--python-expr", glbExportScript, "--", outPath}
+	}
+	cmd := exec.CommandContext(ctx, c.bin, args...)
 	return cmd.CombinedOutput()
 }
 
 // runDocker executes the pinned sandbox image with the guide's containment
 // flags: no network, capped memory/CPU/pids, source mounted read-only.
-func (c *Converter) runDocker(ctx context.Context, blendPath, outPath string) ([]byte, error) {
-	srcDir := filepath.Dir(blendPath)
+func (c *Converter) runDocker(ctx context.Context, srcPath, outPath string) ([]byte, error) {
+	srcDir := filepath.Dir(srcPath)
 	args := []string{
 		"run", "--rm",
 		"--network=none", "--memory=2g", "--cpus=2", "--pids-limit=256",
 		"-v", srcDir + ":/work:ro",
 		"-v", c.dir + ":/out",
 		c.image,
-		"-b", "/work/" + filepath.Base(blendPath),
-		"--disable-autoexec",
-		"--python", "/opt/export_glb.py",
-		"--", "/out/" + filepath.Base(outPath),
+	}
+	if c.tool == toolOpenSCAD {
+		args = append(args, "-o", "/out/"+filepath.Base(outPath), "/work/"+filepath.Base(srcPath))
+	} else {
+		args = append(args,
+			"-b", "/work/"+filepath.Base(srcPath),
+			"--disable-autoexec",
+			"--python", "/opt/export_glb.py",
+			"--", "/out/"+filepath.Base(outPath),
+		)
 	}
 	cmd := exec.CommandContext(ctx, "docker", args...)
 	return cmd.CombinedOutput()

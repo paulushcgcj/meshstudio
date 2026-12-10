@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/paulushcgcj/meshstudio/backend/internal/convert"
 	"github.com/paulushcgcj/meshstudio/backend/internal/library"
 )
 
@@ -67,22 +68,40 @@ func (s *server) handleAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 
-	// .blend bytes are useless to a browser; serve the cached GLB conversion
-	// instead (same URL, same ETag basis, transparent to the loader).
-	if library.Format(file) == "blend" {
-		blendAbs := f.Name()
+	// Source formats a browser cannot parse are served as their cached
+	// conversion (same URL, same ETag basis, transparent to the loader):
+	// .blend -> GLB, .scad -> STL.
+	format := library.Format(file)
+	if format == "blend" || format == "scad" {
+		srcAbs := f.Name()
 		f.Close()
-		if s.blend == nil {
+
+		var (
+			conv          *convert.Converter
+			convertedPath string
+			err           error
+		)
+		switch format {
+		case "blend":
+			conv = s.blend
+		case "scad":
+			conv = s.scad
+		}
+		if conv == nil {
 			writeProblem(w, http.StatusNotImplemented, "converter_unavailable", "Converter unavailable",
-				"this server has no Blender converter; .blend previews need MESHSTUDIO_BLENDER_BIN or MESHSTUDIO_BLENDER_IMAGE")
+				sprintf("this server has no %s converter; see the configuration table in the backend README", format))
 			return
 		}
-		glbPath, err := s.blend.GLB(r.Context(), blendAbs, st.ModTime(), st.Size())
+		if format == "blend" {
+			convertedPath, err = conv.GLB(r.Context(), srcAbs, st.ModTime(), st.Size())
+		} else {
+			convertedPath, err = conv.STL(r.Context(), srcAbs, st.ModTime(), st.Size())
+		}
 		if err != nil {
 			s.writeError(w, err, "", "")
 			return
 		}
-		converted, err := os.Open(glbPath)
+		converted, err := os.Open(convertedPath)
 		if err != nil {
 			s.writeError(w, err, "", "")
 			return
@@ -100,10 +119,12 @@ func (s *server) handleAsset(w http.ResponseWriter, r *http.Request) {
 	// the NAS tree is mutated in place by hand and by the downloader, so
 	// path→content is not stable enough to promise "immutable".
 	w.Header().Set("Cache-Control", "private, max-age=300, must-revalidate")
-	format := library.Format(file)
 	content := contentType(format)
 	if format == "blend" {
 		content = "model/gltf-binary"
+	}
+	if format == "scad" {
+		content = "model/stl"
 	}
 	w.Header().Set("Content-Type", content)
 	w.Header().Set("Accept-Ranges", "bytes")

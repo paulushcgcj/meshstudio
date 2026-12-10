@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -64,13 +65,25 @@ func run(logger *slog.Logger) error {
 		Dir:     cfg.ConvertDir,
 		Timeout: cfg.ConvertTimeout,
 	})
+	scad := convert.NewScad(convert.Options{
+		Bin:   cfg.OpenSCADBin,
+		Image: cfg.OpenSCADImage,
+		Dir:   cfg.ConvertDir,
+		// Deliberately no Timeout: OpenSCAD CSG renders default to their own,
+		// longer bound; MESHSTUDIO_CONVERT_TIMEOUT overrides explicitly.
+	})
+	if raw := strings.TrimSpace(os.Getenv("MESHSTUDIO_CONVERT_TIMEOUT")); raw != "" {
+		scad = convert.NewScad(convert.Options{
+			Bin: cfg.OpenSCADBin, Image: cfg.OpenSCADImage, Dir: cfg.ConvertDir, Timeout: cfg.ConvertTimeout,
+		})
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewRouter(repo, blender, cfg.CORSOrigin, logger),
+		Handler:           httpapi.NewRouter(repo, blender, scad, cfg.CORSOrigin, logger),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

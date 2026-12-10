@@ -19,6 +19,7 @@ export type MeshFormat =
   | 'lys'
   | 'zip'
   | 'blend'
+  | 'scad'
   | 'png'
   | 'jpg'
   | 'gif'
@@ -254,6 +255,9 @@ export function formatFromName(name: string): MeshFormat {
     // No browser BLEND parser; the backend converts it to GLB on request.
     case 'blend':
       return 'blend'
+    // OpenSCAD files are CSG source, not geometry; the backend renders them to STL.
+    case 'scad':
+      return 'scad'
     case 'zip':
       return 'zip'
     case 'png':

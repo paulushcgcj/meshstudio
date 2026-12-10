@@ -228,6 +228,7 @@ describe('httpRepository', () => {
       items: [
         { id: 'a.stl', name: 'a.stl', kind: 'image', format: 'png', sizeBytes: 10, renderable: true },
         { id: 'b.step', name: 'b.step', kind: 'model', format: 'stl', sizeBytes: 20, renderable: true },
+        { id: 'c.scad', name: 'c.scad', kind: 'model', format: 'step', sizeBytes: 5, renderable: false },
       ],
       nextCursor: null,
       total: null,
@@ -237,8 +238,9 @@ describe('httpRepository', () => {
     const page = await createHttpRepository('').getFiles('/x')
 
     // A server that mislabels a file cannot put an image in the 3D scene or mark a non-renderable model as renderable.
-    expect(page.items.map((f) => f.kind)).toEqual(['model', 'model'])
-    expect(page.items.map((f) => f.renderable)).toEqual([true, false])
+    expect(page.items.map((f) => f.kind)).toEqual(['model', 'model', 'model'])
+    expect(page.items.map((f) => f.renderable)).toEqual([true, false, true])
+    expect(page.items[2]?.format).toBe('scad')
     expect(page.nextCursor).toBeNull()
   })
 
@@ -328,6 +330,7 @@ describe('format helpers', () => {
     ['preview.glb', 'glb'],
     ['thing.obj', 'obj'],
     ['sculpt.blend', 'blend'],
+    ['parametric.scad', 'scad'],
     ['notes.txt', 'txt'],
     ['no-extension', 'unknown'],
     ['UPPER.STL', 'stl'],
@@ -342,6 +345,7 @@ describe('format helpers', () => {
     expect(kindFromFormat('stl')).toBe('model')
     expect(kindFromFormat('3mf')).toBe('model')
     expect(kindFromFormat('blend')).toBe('model')
+    expect(kindFromFormat('scad')).toBe('model')
   })
 
   it('reports decimal megabytes as the screens display them', () => {

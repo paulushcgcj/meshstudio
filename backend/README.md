@@ -48,15 +48,18 @@ occurrence of `/mnt/nas/STL` in the code is the default constant.
 | `MESHSTUDIO_EXCLUDE` | `mnemon,9-Downloads,to_ssd` | Comma-separated **top-level** entries to hide completely (downloader scratch dirs). They are unlistable *and* unresolvable — requests for them 404. |
 | `MESHSTUDIO_CORS_ORIGIN` | *(empty = CORS off)* | Single allowed browser origin, e.g. `http://localhost:5173`. Enables GET/HEAD/OPTIONS CORS with the `Range` header and preflight support. |
 | `MESHSTUDIO_BLENDER_BIN` | `blender` | Blender executable used to convert `.blend` assets to GLB (name on `PATH` or absolute). |
+| `MESHSTUDIO_OPENSCAD_BIN` | `openscad` | OpenSCAD executable used to render `.scad` assets to STL. Defaults to a **300 s** timeout (CSG renders of complex parametric models far outlast Blender exports); `MESHSTUDIO_CONVERT_TIMEOUT`, when set, overrides both converters. |
+| `MESHSTUDIO_OPENSCAD_IMAGE` | *(empty = local mode)* | Sandbox image whose entrypoint is the `openscad` CLI; when set, `.scad` renders run in Docker with the same containment flags as Blender. |
 | `MESHSTUDIO_BLENDER_IMAGE` | *(empty = local mode)* | Sandbox image (built from `deploy/blender/`); when set, conversions run via `docker run --network=none --memory=2g …` with the source mounted read-only. |
 | `MESHSTUDIO_CONVERT_DIR` | OS user cache under `meshstudio/convert` | Where cached GLBs live. The library root is never written to. |
 | `MESHSTUDIO_CONVERT_TIMEOUT` | `120s` | Max duration of one Blender run (`Go` duration or plain seconds). |
 
-### `.blend` conversion
+### `.blend` and `.scad` conversion
 
 The library root stays strictly read-only. `.blend` assets are converted with a
-headless Blender (`-b … --disable-autoexec`) into `MESHSTUDIO_CONVERT_DIR`,
-keyed by path+mtime+size, and re-served from that cache. **Treat `.blend` files
+headless Blender (`-b … --disable-autoexec`) and `.scad` assets with OpenSCAD
+(`-o out.stl in.scad`) into `MESHSTUDIO_CONVERT_DIR`, keyed by
+path+mtime+size, and re-served from that cache as GLB/STL respectively. **Treat `.blend` files
 as untrusted input**: they can embed Python. `--disable-autoexec` stops
 file-internal startup scripts, but the containment story for a shared or
 internet-facing deployment is `MESHSTUDIO_BLENDER_IMAGE` — the pinned sandbox
@@ -69,9 +72,12 @@ docker build -t blender-export:4.2 backend/deploy/blender
 MESHSTUDIO_BLENDER_IMAGE=blender-export:4.2 go run ./cmd/meshstudio-server
 ```
 
-Without any converter, `.blend` listings still appear (`renderable: true`) but
-their asset requests answer `501 converter_unavailable`, which the viewer shows
-as a load error rather than a silent no-op.
+Without a converter, `.blend`/`.scad` listings still appear (`renderable:
+true`) but their asset requests answer `501 converter_unavailable`, which the
+viewer shows as a load error rather than a silent no-op. OpenSCAD 2021.01+ is
+installable via `apt install openscad` or flatpak; there is no official
+sandbox image, so build one wrapping a pinned release the same way
+`deploy/blender/` wraps Blender.
 
 ## Endpoints (all GET, base `/api/v1`)
 
@@ -81,10 +87,10 @@ as a load error rather than a silent no-op.
 | `/folders` | `path` (optional, root-relative), `depth=1\|all` (default `1`) | One `FolderNode`, lazily: categories (with contents-derived counts) and projects at that level. `depth=all` recurses through **categories only**, capped at 400 expansions / depth 6. `ETag` (weak) + `Cache-Control: private, max-age=30, must-revalidate`; honours `If-None-Match`. |
 | `/project` | `path` (required) | `ProjectSummary`. |
 | `/project/meta` | `path` | `ProjectMeta` breadcrumbs (from `info.md` frontmatter when present, directory-derived fallbacks otherwise). |
-| `/project/files` | `path` (required), `kind=3d\|image\|all` (default `all`), `limit` (1-500, default `200`), `cursor` (opaque, from prior `nextCursor`) | `{items: ProjectFile[], nextCursor: string|null, total: null, truncated: bool}`. `items` are the requested page in deterministic path order; `nextCursor` is set when more matching files exist. STL entries include `triangleCount` (binary header, `(size-84)/50`) and, for files ≤ 32 MB, a streamed `boundingBoxMm`; `widthPx`/`heightPx` for png/jpg. `renderable: true` for `stl`, `obj`, `3mf`, `glb`, `gltf` (browser-native) and `blend` (the `/asset` endpoint serves its GLB conversion; `501` when no converter is configured). |
+| `/project/files` | `path` (required), `kind=3d\|image\|all` (default `all`), `limit` (1-500, default `200`), `cursor` (opaque, from prior `nextCursor`) | `{items: ProjectFile[], nextCursor: string|null, total: null, truncated: bool}`. `items` are the requested page in deterministic path order; `nextCursor` is set when more matching files exist. STL entries include `triangleCount` (binary header, `(size-84)/50`) and, for files ≤ 32 MB, a streamed `boundingBoxMm`; `widthPx`/`heightPx` for png/jpg. `renderable: true` for `stl`, `obj`, `3mf`, `glb`, `gltf` (browser-native), `blend` (GLB conversion) and `scad` (STL conversion); the `/asset` endpoint serves those and answers `501` when no converter is configured. |
 | `/project/info` | `path`, `doc=info\|page` (default `info`) | Raw `text/markdown` bytes of `info.md` **or** `page.md` — the two documents are never conflated. 404 `info_not_found` when absent (the common case: only ~52 of ~102 projects have metadata). |
 | `/project/assembly` | `path` | `assembly.json` passthrough when the project declares one, else 404 `assembly_not_found` (client falls back to deriving parts from `/files`). |
-| `/project/asset` | `path`, `file` (project-relative, may contain `/`) | Raw bytes via `http.ServeContent`: `Accept-Ranges: bytes`, full `Range`/`If-Range` support, strong `ETag` (mtime+size), `Last-Modified`, conditional 304. Content types: `model/stl`, `model/3mf`, `model/gltf-binary`, `model/obj`, `application/step`, `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `text/markdown`, `text/plain`, `application/zip`, else `application/octet-stream`. `.blend` requests are answered with the cached GLB conversion (`model/gltf-binary`), not the raw file: `501 converter_unavailable` when Blender is not configured, `422 conversion_failed` when the run fails. |
+| `/project/asset` | `path`, `file` (project-relative, may contain `/`) | Raw bytes via `http.ServeContent`: `Accept-Ranges: bytes`, full `Range`/`If-Range` support, strong `ETag` (mtime+size), `Last-Modified`, conditional 304. Content types: `model/stl`, `model/3mf`, `model/gltf-binary`, `model/obj`, `application/step`, `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `text/markdown`, `text/plain`, `application/zip`, else `application/octet-stream`. `.blend` requests are answered with the cached GLB conversion (`model/gltf-binary`) and `.scad` requests with the cached STL render (`model/stl`), not the raw file: `501 converter_unavailable` when the tool is not configured, `422 conversion_failed` when the run fails. |
 
 | `/search` | `q` (≥ 2 chars), `limit` (1-50, default 10) | `{items: [{kind: "project"\|"category", name, path, project?}], truncated}`. Breadth-first folder-name walk over the whole tree (shallow matches first), capped at 600 directory expansions / depth 8; `truncated: true` when the budget or limit cut results. Project hits carry the full `ProjectSummary`. |
 

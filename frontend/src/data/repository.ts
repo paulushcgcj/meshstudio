@@ -224,10 +224,17 @@ function clampLimit(limit: number | undefined): number {
 }
 
 function isRenderableModelFormat(format: MeshFormat): boolean {
-  // BLEND is renderable through the backend's on-demand GLB conversion;
-  // the asset endpoint answers 501 (surfaced as a load error) without one.
+  // BLEND/SCAD have no browser parsers; the backend serves them as GLB/STL
+  // conversions, and the asset endpoint answers 501 (surfaced as a load
+  // error) without a converter.
   return (
-    format === 'stl' || format === 'obj' || format === '3mf' || format === 'glb' || format === 'gltf' || format === 'blend'
+    format === 'stl' ||
+    format === 'obj' ||
+    format === '3mf' ||
+    format === 'glb' ||
+    format === 'gltf' ||
+    format === 'blend' ||
+    format === 'scad'
   )
 }
 

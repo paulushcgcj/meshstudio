@@ -18,6 +18,7 @@ func TestFormat(t *testing.T) {
 		{"print.chitubox", "chitubox"},
 		{"print.lys", "lys"},
 		{"scene.blend", "blend"},
+		{"parametric.scad", "scad"},
 		{"archive.zip", "zip"},
 		{"cover.png", "png"},
 		{"photo.JPG", "jpg"},
@@ -49,6 +50,7 @@ func TestKind(t *testing.T) {
 		{"gif", KindImage},
 		{"webp", KindImage},
 		{"blend", KindModel},
+		{"scad", KindModel},
 		{"md", KindDocument},
 		{"txt", KindDocument},
 	}
@@ -62,7 +64,7 @@ func TestKind(t *testing.T) {
 // TestIsRenderableModelFormat pins the renderable vocabulary: browser-native
 // formats plus BLEND, which is renderable through backend GLB conversion.
 func TestIsRenderableModelFormat(t *testing.T) {
-	for _, f := range []string{"stl", "obj", "3mf", "glb", "gltf", "blend"} {
+	for _, f := range []string{"stl", "obj", "3mf", "glb", "gltf", "blend", "scad"} {
 		if !isRenderableModelFormat(f) {
 			t.Errorf("isRenderableModelFormat(%q) = false, want true", f)
 		}

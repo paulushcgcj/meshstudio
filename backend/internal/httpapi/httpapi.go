@@ -25,9 +25,11 @@ func sprintf(format string, args ...any) string { return fmt.Sprintf(format, arg
 
 type server struct {
 	repo *library.Repo
-	// blend converts .blend sources to cached GLBs; nil disables the
-	// feature and the asset endpoint answers 501 for blend files.
+	// blend converts .blend sources to cached GLBs; scad renders .scad
+	// sources to cached STLs. Either nil disables that format and the asset
+	// endpoint answers 501 for it.
 	blend *convert.Converter
+	scad  *convert.Converter
 	log   *slog.Logger
 }
 
@@ -40,8 +42,8 @@ type server struct {
 // slashes, which cannot sit in front of a sub-resource in a ServeMux pattern
 // (a trailing wildcard must end the pattern). Project resources therefore
 // take the path as a query parameter: /api/v1/project/files?path=Animes/....
-func NewRouter(repo *library.Repo, blend *convert.Converter, corsOrigin string, log *slog.Logger) http.Handler {
-	s := &server{repo: repo, blend: blend, log: log}
+func NewRouter(repo *library.Repo, blend, scad *convert.Converter, corsOrigin string, log *slog.Logger) http.Handler {
+	s := &server{repo: repo, blend: blend, scad: scad, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	mux.HandleFunc("GET /api/v1/folders", s.handleFolders)

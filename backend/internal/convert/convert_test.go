@@ -119,3 +119,45 @@ func TestCacheKeyTracksSourceIdentity(t *testing.T) {
 		t.Error("cache key must be stable for the same identity")
 	}
 }
+
+func TestScadSTLConversion(t *testing.T) {
+	dir := t.TempDir()
+	stub := stubBlender(t, `#!/bin/sh
+prev=""
+for a in "$@"; do
+  if [ "$prev" = "-o" ]; then printf 'STLBYTES' > "$a"; fi
+  prev="$a"
+done
+`)
+	c := NewScad(Options{Bin: stub, Dir: filepath.Join(dir, "cache")})
+	if c.timeout != DefaultScadTimeout {
+		t.Errorf("default scad timeout = %v, want %v", c.timeout, DefaultScadTimeout)
+	}
+
+	src := filepath.Join(dir, "part.scad")
+	if err := os.WriteFile(src, []byte("cube(10);"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := c.STL(context.Background(), src, st.ModTime(), st.Size())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(out, ".stl") {
+		t.Errorf("output = %q, want an .stl path", out)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil || string(data) != "STLBYTES" {
+		t.Fatalf("converted = %q, err %v", data, err)
+	}
+
+	// Explicit timeout still overrides.
+	fast := NewScad(Options{Bin: stub, Dir: dir, Timeout: 5 * time.Second})
+	if fast.timeout != 5*time.Second {
+		t.Errorf("timeout override = %v, want 5s", fast.timeout)
+	}
+}

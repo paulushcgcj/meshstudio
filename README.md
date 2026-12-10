@@ -136,6 +136,7 @@ MESHSTUDIO_MODEL_ROOT=/path/to/your/stl-library go run ./cmd/meshstudio-server
 | `MESHSTUDIO_ADDR` | `:8080` | Where the service listens |
 | `MESHSTUDIO_EXCLUDE` | `mnemon,9-Downloads,to_ssd` | Top-level folders to ignore |
 | `MESHSTUDIO_BLENDER_BIN` / `MESHSTUDIO_BLENDER_IMAGE` | `blender` / *(off)* | `.blend` → GLB conversion: local Blender binary, or a pinned sandbox image (build with `docker build backend/deploy/blender`); without either, `.blend` assets answer `501 converter_unavailable` |
+| `MESHSTUDIO_OPENSCAD_BIN` / `MESHSTUDIO_OPENSCAD_IMAGE` | `openscad` / *(off)* | `.scad` → STL rendering with the same caching and sandbox rules; heavy parametric files may need a raised `MESHSTUDIO_CONVERT_TIMEOUT` |
 
 Then tell the frontend where to find it:
 
@@ -150,9 +151,9 @@ building, since it is inlined at build time.
 ## Limits worth knowing
 
 - **Most model formats render; archives and CAD containers stay inventory.** The viewport parses
-  `.stl`, `.3mf`, `.obj`, `.glb`/`.gltf` in the browser, and `.blend` through a server-side GLB
-  conversion (needs Blender — see `backend/README.md`). `.zip`, `.step`, `.chitubox` and `.lys`
-  files are listed with their sizes but cannot be displayed yet.
+  `.stl`, `.3mf`, `.obj`, `.glb`/`.gltf` in the browser, and converts `.blend` (GLB, via Blender)
+  and `.scad` (STL, via OpenSCAD) server-side (see `backend/README.md`). `.zip`, `.step`,
+  `.chitubox` and `.lys` files are listed with their sizes but cannot be displayed yet.
 - **Metadata depth depends on what you saved.** Projects keep their information only if an `info.md`
   came with them; a folder without one still appears, just without source, author or license detail.
 - **It is a desktop-scale tool.** The layout assumes a wide viewport — fixed inspector rails over a

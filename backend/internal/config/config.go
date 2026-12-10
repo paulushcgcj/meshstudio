@@ -38,6 +38,8 @@ type Config struct {
 	// BlenderBin locally. ConvertDir empty means the OS user cache dir.
 	BlenderBin     string
 	BlenderImage   string
+	OpenSCADBin    string
+	OpenSCADImage  string
 	ConvertDir     string
 	ConvertTimeout time.Duration
 }
@@ -52,6 +54,8 @@ func Load() (*Config, error) {
 
 		BlenderBin:     envOr("MESHSTUDIO_BLENDER_BIN", "blender"),
 		BlenderImage:   strings.TrimSpace(os.Getenv("MESHSTUDIO_BLENDER_IMAGE")),
+		OpenSCADBin:    envOr("MESHSTUDIO_OPENSCAD_BIN", "openscad"),
+		OpenSCADImage:  strings.TrimSpace(os.Getenv("MESHSTUDIO_OPENSCAD_IMAGE")),
 		ConvertDir:     strings.TrimSpace(os.Getenv("MESHSTUDIO_CONVERT_DIR")),
 		ConvertTimeout: envDurationOr("MESHSTUDIO_CONVERT_TIMEOUT", DefaultConvertTimeout),
 	}
