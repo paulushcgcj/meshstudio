@@ -18,9 +18,9 @@ export const Route = createFileRoute('/viewer')({
 })
 
 function ViewerRoute() {
-  const { project: designId } = Route.useSearch()
-  const files = useProjectFiles(designId)
-  const meta = useProjectMeta(designId)
+  const { project: address } = Route.useSearch()
+  const files = useProjectFiles(address)
+  const meta = useProjectMeta(address)
 
   if (files.isPending || meta.isPending) return <ScreenFallback state="pending" />
   if (files.error || meta.error) {
@@ -31,7 +31,7 @@ function ViewerRoute() {
         backHref="/folders"
         message={
           error instanceof Error && error.name === 'NotFoundError'
-            ? `No project folder named ${designId}.`
+            ? `No project folder found at ${address}.`
             : undefined
         }
       />
@@ -40,8 +40,8 @@ function ViewerRoute() {
 
   return (
     <ViewerWorkspace
-      key={designId}
-      designId={designId}
+      key={address}
+      address={address}
       files={files.data}
       meta={meta.data}
       onNavigateFolders={() => window.location.assign('/folders')}

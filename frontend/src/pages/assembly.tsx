@@ -62,10 +62,10 @@ const DEFAULT_SNAP_MM = 5
 const DEFAULT_XY_COMP_MM = 0.1
 
 function AssemblyRoute() {
-  const { project: designId } = Route.useSearch()
-  const assembly = useAssembly(designId)
-  const files = useProjectFiles(designId)
-  const meta = useProjectMeta(designId)
+  const { project: address } = Route.useSearch()
+  const assembly = useAssembly(address)
+  const files = useProjectFiles(address)
+  const meta = useProjectMeta(address)
 
   const derived = useMemo(
     () => (files.data ? partsFromFiles(files.data) : []),
@@ -78,7 +78,7 @@ function AssemblyRoute() {
       <ScreenFallback
         state="error"
         backHref="/folders"
-        message={`No project folder named ${designId}.`}
+        message={`No project folder found at ${address}.`}
       />
     )
   }
@@ -96,8 +96,7 @@ function AssemblyRoute() {
 
   return (
     <AssemblyStudio
-      key={designId}
-      designId={designId}
+      key={address}
       meta={meta.data}
       parts={parts}
       snapMm={assembly.data?.defaults.snapMm ?? DEFAULT_SNAP_MM}

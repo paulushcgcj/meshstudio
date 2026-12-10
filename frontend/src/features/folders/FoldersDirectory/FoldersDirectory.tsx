@@ -7,6 +7,7 @@ import { PanelRail } from '../../../components/ui/PanelRail'
 import { PillToggleGroup } from '../../../components/ui/PillToggleGroup'
 import { StatGrid } from '../../../components/ui/StatGrid'
 import { cx } from '../../../lib/cx'
+import { useFolder } from '../../../data/queries'
 import type { CategoryNode, FolderNode, ProjectSummary } from '../../../data/types'
 
 /**
@@ -21,8 +22,8 @@ import type { CategoryNode, FolderNode, ProjectSummary } from '../../../data/typ
  * so card actions become typed `Link`s carrying the real `designId` (plan decision D-011).
  */
 export interface FoldersDirectoryProps {
-  /** Root node; children are resolved from `category.children` as the trail grows. */
-  readonly tree: FolderNode
+  /** Name shown for the workspace root crumb, taken from the root listing. */
+  readonly rootName: string
 }
 
 type TypeFilter = 'all' | 'category' | 'project'
@@ -253,16 +254,40 @@ const ProjectCard: FC<{ folder: ProjectSummary; viewMode: ViewMode }> = ({ folde
   )
 }
 
-/** Searchable, filterable browser over the model library folder tree. */
-export const FoldersDirectory: FC<FoldersDirectoryProps> = ({ tree }) => {
+/**
+ * Searchable, filterable browser over the model library folder tree.
+ *
+ * Navigation fetches each folder rather than reading `children` off a node it already holds. The
+ * mockups browsed one in-memory `FOLDER_TREE`, but the model service lists a single directory per
+ * request and returns empty `children` in the summaries it hands out, so browsing from the cached
+ * object would open an empty folder. Declared counts on a listing match the children that folder
+ * actually returns, which is what keeps the badges honest under lazy fetching.
+ */
+export const FoldersDirectory: FC<FoldersDirectoryProps> = ({ rootName }) => {
   const [trail, setTrail] = useState<readonly CategoryNode[]>([])
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [platform, setPlatform] = useState<PlatformFilter>('all')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
 
-  const node = trail.length > 0 ? trail[trail.length - 1].children : tree
-  const currentName = trail.length > 0 ? trail[trail.length - 1].name : tree.name
+  // The deepest trail entry names the folder currently listed; empty path is the workspace root.
+  const currentPath = trail.length > 0 ? trail[trail.length - 1].path : ''
+  const folder = useFolder(currentPath)
+
+  // Memoised so the filter memos below keep a stable dependency. Rebuilding this literal on every
+  // render while a folder is in flight would silently void their memoisation.
+  const node: FolderNode = useMemo(
+    () =>
+      folder.data ?? {
+        id: currentPath,
+        name: rootName,
+        path: [],
+        categories: [],
+        projects: [],
+      },
+    [folder.data, currentPath, rootName],
+  )
+  const currentName = trail.length > 0 ? trail[trail.length - 1].name : rootName
 
   const term = query.trim().toLowerCase()
 
@@ -322,11 +347,11 @@ export const FoldersDirectory: FC<FoldersDirectoryProps> = ({ tree }) => {
                     name="folder_open"
                     className={cx('text-[15px]', trail.length === 0 && 'text-light-primary')}
                   />
-                  <span className="font-label text-label-md">{tree.name}</span>
+                  <span className="font-label text-label-md">{rootName}</span>
                 </button>
               </li>
               {trail.map((category, index) => (
-                <li key={category.id} className="flex items-center gap-gutter-xs">
+                <li key={category.path} className="flex items-center gap-gutter-xs">
                   <Icon name="chevron_right" className="text-[16px] text-light-on-surface-variant" />
                   <button
                     type="button"
@@ -429,7 +454,7 @@ export const FoldersDirectory: FC<FoldersDirectoryProps> = ({ tree }) => {
               >
                 {visibleCategories.map((category) => (
                   <CategoryCard
-                    key={category.id}
+                    key={category.path}
                     category={category}
                     viewMode={viewMode}
                     onOpen={() => openCategory(category)}

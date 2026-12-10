@@ -22,11 +22,13 @@ import { cx } from '../../../lib/cx'
  * align-to-origin, spread-to-default, linked drag that disables orbit (`:376`), and `info.md` upload
  * repopulating the breadcrumb (`:598-613`).
  *
- * Keyed by `designId` by the route, so switching projects resets scene state instead of syncing it in
- * an effect.
+ * Keyed by `address` by the route, so switching projects resets scene state instead of syncing it in
+ * an effect. The design id shown in the breadcrumb comes from `meta`, never from the address: the
+ * address is a folder path and would otherwise render as "Design #/3d-printing/makerworld/3381811".
  */
 export interface ViewerWorkspaceProps {
-  readonly designId: string
+  /** Root-relative library path of the folder being viewed. */
+  readonly address: string
   readonly files: readonly ProjectFile[]
   readonly meta: ProjectMeta
   readonly onNavigateFolders: () => void
@@ -64,7 +66,7 @@ const ToolToggle: FC<{
 )
 
 /** Canvas, floating rails and top chrome for one project's 3D inspection session. */
-export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({ designId, files, meta, onNavigateFolders }) => {
+export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({ address, files, meta, onNavigateFolders }) => {
   const models = useMemo(() => files.filter((file) => file.kind === 'model'), [files])
 
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
@@ -88,6 +90,10 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({ designId, files, met
   const lastPointRef = useRef({ x: 0, y: 0 })
 
   const handleSelectFile = useCallback((file: ProjectFile) => {
+    // Archives and unreadable documents have nothing to preview or render, so clicking them is a
+    // no-op rather than opening the image overlay with a zip inside it.
+    if (file.kind === 'archive') return
+
     if (file.kind === 'model') {
       setActiveImageId(null)
       setSelectedIds((prev) => {
@@ -166,7 +172,9 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({ designId, files, met
       ...(metadata.source_platform ? { platform: metadata.source_platform } : {}),
       ...(metadata.source_author ? { author: metadata.source_author } : {}),
       ...(metadata.updated ? { updated: metadata.updated } : {}),
+      // A loaded info.md can name a different design than the folder it sits in.
       ...(metadata.design_id ? { designId: metadata.design_id } : {}),
+      ...(metadata.instance_id ? { instanceId: metadata.instance_id } : {}),
     }))
   }, [])
 
@@ -226,7 +234,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({ designId, files, met
 
       <WorkspaceTopBar
         crumbs={crumbs}
-        designId={designId}
+        designId={address}
         activeScreen="viewer"
         tools={
           <>

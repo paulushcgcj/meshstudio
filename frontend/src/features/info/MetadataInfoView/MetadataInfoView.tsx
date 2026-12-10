@@ -25,7 +25,6 @@ import { cx } from '../../../lib/cx'
  * `react-markdown` + `remark-gfm`, which escapes by default (plan decision D-007).
  */
 export interface MetadataInfoViewProps {
-  readonly designId: string
   readonly meta: ProjectMeta
   /** Raw `info.md` text; upload replaces it. */
   readonly initialMarkdown: string
@@ -269,7 +268,6 @@ const MarkdownCard: FC<{ body: string; raw: boolean }> = ({ body, raw }) => (
 
 /** Breadcrumb, frontmatter rail, rendered document and section outline for one `info.md`. */
 export const MetadataInfoView: FC<MetadataInfoViewProps> = ({
-  designId,
   meta,
   initialMarkdown,
 }) => {
@@ -294,7 +292,7 @@ export const MetadataInfoView: FC<MetadataInfoViewProps> = ({
     <div className="relative min-h-screen w-full bg-light-surface stitch-dot-grid">
       <WorkspaceTopBar
         crumbs={crumbs}
-        designId={designId}
+        designId={meta.designId}
         activeScreen="info"
         tools={
           <PillToggleGroup
@@ -349,7 +347,7 @@ export const MetadataInfoView: FC<MetadataInfoViewProps> = ({
           </span>
           <Link
             to="/viewer"
-            search={{ project: designId }}
+            search={{ project: meta.designId }}
             className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change"
           >
             <Icon name="view_in_ar" />
@@ -357,7 +355,7 @@ export const MetadataInfoView: FC<MetadataInfoViewProps> = ({
           </Link>
           <Link
             to="/assembly"
-            search={{ project: designId }}
+            search={{ project: meta.designId }}
             className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change"
           >
             <Icon name="view_quilt" className="text-light-primary" />

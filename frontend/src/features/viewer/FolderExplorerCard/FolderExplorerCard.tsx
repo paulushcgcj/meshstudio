@@ -23,16 +23,43 @@ export interface FolderExplorerCardProps {
   readonly onLoadInfoMdFile: (file: File) => void
 }
 
-/** Formats the two-line metric row the source shows per file kind. */
+/**
+ * Formats the two-line metric row the source shows per file kind.
+ *
+ * Exhaustive by design: every kind is named, so a kind added to `FileKind` fails the build here
+ * instead of silently falling through to the triangle readout and labelling an archive "0 tris".
+ */
 function detailFor(file: ProjectFile): string {
-  if (file.kind === 'image') {
-    return `${file.widthPx ?? '?'} × ${file.heightPx ?? '?'} px · ${toDisplayMB(file.sizeBytes).toFixed(1)} MB`
+  const size = `${toDisplayMB(file.sizeBytes).toFixed(1)} MB`
+
+  switch (file.kind) {
+    case 'image':
+      // webp dimensions are not reported by the service, so an absent extent reads as `?`.
+      return `${file.widthPx ?? '?'} × ${file.heightPx ?? '?'} px · ${size}`
+    case 'document':
+      return `${file.format} · ${size}`
+    case 'archive':
+      return `bundle · ${size}`
+    case 'model': {
+      if (!file.renderable) return `${file.format} · not viewable · ${size}`
+      const tris = file.triangleCount ?? 0
+      return `${tris.toLocaleString('en-US')} tris · ${size}`
+    }
   }
-  if (file.kind === 'document') {
-    return `${file.format} · ${toDisplayMB(file.sizeBytes).toFixed(1)} MB`
+}
+
+/** Leading glyph per kind; likewise exhaustive, so new kinds cannot inherit the wrong icon. */
+function iconFor(file: ProjectFile): string {
+  switch (file.kind) {
+    case 'image':
+      return 'image'
+    case 'document':
+      return 'description'
+    case 'archive':
+      return 'folder_zip'
+    case 'model':
+      return 'view_in_ar'
   }
-  const tris = file.triangleCount ?? 0
-  return `${tris.toLocaleString('en-US')} tris · ${toDisplayMB(file.sizeBytes).toFixed(1)} MB`
 }
 
 /** Floating project folder panel with a multi-select file list. */
@@ -113,7 +140,7 @@ export const FolderExplorerCard: FC<FolderExplorerCardProps> = ({
               >
                 <span className="flex items-center gap-gutter-sm min-w-0">
                   <Icon
-                    name={isModel ? 'view_in_ar' : file.kind === 'document' ? 'description' : 'image'}
+                    name={iconFor(file)}
                     className={cx(
                       'text-[18px]',
                       active ? 'text-light-primary' : 'text-light-on-surface-variant',

@@ -29,7 +29,6 @@ import { MM_PER_SCENE_UNIT } from '../../../data/types'
  * position to the plate grid, which is what its label promises. Tracked in the parity ledger.
  */
 export interface AssemblyStudioProps {
-  readonly designId: string
   readonly meta: ProjectMeta
   readonly parts: readonly AssemblyPart[]
   readonly snapMm: number
@@ -62,7 +61,6 @@ const PRESETS: readonly { id: ArrangementMode; label: string }[] = [
 
 /** Plate-arrangement workspace for a project's parts. */
 export const AssemblyStudio: FC<AssemblyStudioProps> = ({
-  designId,
   meta,
   parts,
   snapMm,
@@ -195,7 +193,7 @@ export const AssemblyStudio: FC<AssemblyStudioProps> = ({
 
       <WorkspaceTopBar
         crumbs={crumbs}
-        designId={designId}
+        designId={meta.designId}
         activeScreen="assembly"
         tools={
           <>

@@ -17,9 +17,9 @@ export const Route = createFileRoute('/info')({
 })
 
 function InfoRoute() {
-  const { project: designId } = Route.useSearch()
-  const infoMd = useInfoMd(designId)
-  const meta = useProjectMeta(designId)
+  const { project: address } = Route.useSearch()
+  const infoMd = useInfoMd(address)
+  const meta = useProjectMeta(address)
 
   if (infoMd.isPending || meta.isPending) return <ScreenFallback state="pending" />
   if (infoMd.error || meta.error) {
@@ -30,8 +30,8 @@ function InfoRoute() {
         backHref="/folders"
         message={
           missing
-            ? `${designId} has no info.md. Load one from the folder screen or pick a file.`
-            : `No project folder named ${designId}.`
+            ? `${address} has no info.md. Load one from the folder screen or pick a file.`
+            : `No project folder found at ${address}.`
         }
       />
     )
@@ -39,8 +39,7 @@ function InfoRoute() {
 
   return (
     <MetadataInfoView
-      key={designId}
-      designId={designId}
+      key={address}
       meta={meta.data}
       initialMarkdown={infoMd.data}
     />
