@@ -214,7 +214,9 @@ func (c *Converter) run(ctx context.Context, srcPath string, srcModTime time.Tim
 func (c *Converter) runLocal(ctx context.Context, srcPath, outPath string) ([]byte, error) {
 	var args []string
 	if c.tool == toolOpenSCAD {
-		args = []string{"-o", outPath, srcPath}
+		// binstl: OpenSCAD's default ASCII STL is ~3x larger; binary matches
+		// authored STL handling exactly.
+		args = []string{"-o", outPath, "--export-format", "binstl", srcPath}
 	} else {
 		args = []string{"-b", srcPath, "--disable-autoexec", "--python-expr", glbExportScript, "--", outPath}
 	}
@@ -234,7 +236,7 @@ func (c *Converter) runDocker(ctx context.Context, srcPath, outPath string) ([]b
 		c.image,
 	}
 	if c.tool == toolOpenSCAD {
-		args = append(args, "-o", "/out/"+filepath.Base(outPath), "/work/"+filepath.Base(srcPath))
+		args = append(args, "-o", "/out/"+filepath.Base(outPath), "--export-format", "binstl", "/work/"+filepath.Base(srcPath))
 	} else {
 		args = append(args,
 			"-b", "/work/"+filepath.Base(srcPath),

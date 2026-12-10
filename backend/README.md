@@ -58,7 +58,7 @@ occurrence of `/mnt/nas/STL` in the code is the default constant.
 
 The library root stays strictly read-only. `.blend` assets are converted with a
 headless Blender (`-b … --disable-autoexec`) and `.scad` assets with OpenSCAD
-(`-o out.stl in.scad`) into `MESHSTUDIO_CONVERT_DIR`, keyed by
+(`-o out.stl --export-format binstl in.scad`) into `MESHSTUDIO_CONVERT_DIR`, keyed by
 path+mtime+size, and re-served from that cache as GLB/STL respectively. **Treat `.blend` files
 as untrusted input**: they can embed Python. `--disable-autoexec` stops
 file-internal startup scripts, but the containment story for a shared or
