@@ -190,7 +190,9 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
 
   const activeImage = activeImageId ? files.find((file) => file.id === activeImageId) : undefined
   const selectedCount = models.filter((file) => selectedIds.has(file.id)).length
-  const modelIssues = models.flatMap((file) => {
+  // Annotated union: flatMap cannot widen across the loading/error branches on its own.
+  type ModelIssue = { readonly kind: 'loading' | 'error'; readonly id: string; readonly message: string }
+  const modelIssues: readonly ModelIssue[] = models.flatMap((file): ModelIssue[] => {
     if (!selectedIds.has(file.id) || !isRenderableModelFile(file)) return []
     const state = modelStates[file.id]
     if (!state || state.status === 'ready') return []

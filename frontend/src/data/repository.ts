@@ -19,6 +19,7 @@ import type {
   FolderNode,
   LibrarySearchPage,
   LibrarySearchResult,
+  MeshFormat,
   ProjectAddress,
   ProjectFile,
   ProjectFilesPage,

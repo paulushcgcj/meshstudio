@@ -13,6 +13,8 @@ import type { ProjectAddress } from './types'
 import type {
   AssemblyPlan,
   FolderNode,
+  LibrarySearchPage,
+  LibrarySearchResult,
   ProjectFile,
   ProjectFilesPage,
   ProjectMeta,
