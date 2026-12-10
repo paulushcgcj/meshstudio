@@ -67,7 +67,7 @@ export interface ProjectFile {
   readonly kind: FileKind
   readonly format: MeshFormat
   readonly sizeBytes: number
-  /** True only when the client can feed the bytes straight to `STLLoader`. */
+  /** True when the client can load and render this model format in-browser. */
   readonly renderable: boolean
   readonly triangleCount?: number
   readonly vertexCount?: number

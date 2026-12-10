@@ -283,8 +283,8 @@ func TestFilesEndpoint(t *testing.T) {
 	if pngFile.WidthPx == nil || *pngFile.WidthPx != 2 || pngFile.HeightPx == nil || *pngFile.HeightPx != 3 {
 		t.Errorf("png = %+v", pngFile)
 	}
-	if byID["files/Notebook v1.3mf"].Renderable {
-		t.Error("3mf must not be renderable")
+	if !byID["files/Notebook v1.3mf"].Renderable {
+		t.Error("3mf must be renderable")
 	}
 
 	recKind := get(t, h, target+"&kind=3d")

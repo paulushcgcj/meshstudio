@@ -1,54 +1,60 @@
 /**
- * Loads selected STL model geometries for the viewer.
+ * Loads selected 3D model objects for the viewer.
  *
- * Fetches bytes from the project asset endpoint, parses with STLLoader, and exposes
- * per-file loading/error/ready state. Aborts in-flight requests and disposes geometries
- * when files are deselected, changed, or unmounted.
+ * Fetches bytes from the project asset endpoint, parses by format (STL/OBJ/3MF/GLB/GLTF),
+ * and exposes per-file loading/error/ready state. Aborts in-flight requests and disposes
+ * objects when files are deselected, changed, or unmounted.
  *
  * @module features/viewer/stl/useStlModels
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { BufferGeometry } from 'three'
+import type { Object3D } from 'three'
 import { repository } from '../../../data/repository'
 import type { ProjectFile } from '../../../data/types'
-import { prepareStlGeometry } from './loadStl'
+import { disposeModelObject, isRenderableModelFormat, prepareModel } from './loadModel'
 
-/** Load state for one STL file. */
-export type StlLoadState =
+/** Load state for one model file. */
+export type ModelLoadState =
   | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly geometry: BufferGeometry }
+  | { readonly status: 'ready'; readonly object: Object3D }
   | { readonly status: 'error'; readonly message: string }
 
-export function isRenderableStl(file: ProjectFile): boolean {
-  return file.kind === 'model' && file.renderable && file.format === 'stl'
+/** @deprecated Use ModelLoadState. */
+export type StlLoadState = ModelLoadState
+
+export function isRenderableModelFile(file: ProjectFile): boolean {
+  return file.kind === 'model' && file.renderable && isRenderableModelFormat(file.format)
 }
 
-function disposeState(state: StlLoadState | undefined): void {
-  if (state?.status === 'ready') state.geometry.dispose()
+/** @deprecated Use isRenderableModelFile. */
+export const isRenderableStl = isRenderableModelFile
+
+function disposeState(state: ModelLoadState | undefined): void {
+  if (state?.status === 'ready') disposeModelObject(state.object)
 }
 
 /**
- * Fetches and parses selected renderable STL files.
+ * Fetches and parses selected renderable model files.
  *
  * @param address - Project folder address (used to build asset URLs).
  * @param files - All project files.
  * @param selectedIds - Currently selected file ids.
- * @returns Per-file load state for selected renderable STLs.
+ * @returns Per-file load state for selected renderable models.
  */
 export function useStlModels(
   address: string,
   files: readonly ProjectFile[],
   selectedIds: ReadonlySet<string>,
-): Readonly<Record<string, StlLoadState>> {
-  const [states, setStates] = useState<Record<string, StlLoadState>>({})
-  const statesRef = useRef<Record<string, StlLoadState>>({})
+): Readonly<Record<string, ModelLoadState>> {
+  const [states, setStates] = useState<Record<string, ModelLoadState>>({})
+  const statesRef = useRef<Record<string, ModelLoadState>>({})
   const controllersRef = useRef<Map<string, AbortController>>(new Map())
 
   const wanted = useMemo(
-    () => files.filter((file) => isRenderableStl(file) && selectedIds.has(file.id)),
+    () => files.filter((file) => isRenderableModelFile(file) && selectedIds.has(file.id)),
     [files, selectedIds],
   )
-  const wantedKey = useMemo(() => wanted.map((file) => file.id).join('\0'), [wanted])
+  const wantedKey = useMemo(() => wanted.map((file) => `${file.id}:${file.format}`).join('\0'), [wanted])
   const wantedRef = useRef(wanted)
 
   useEffect(() => {
@@ -59,7 +65,7 @@ export function useStlModels(
     wantedRef.current = wanted
   }, [wanted])
 
-  // Abort in-flight fetches on unmount. Geometries are disposed on state transitions
+  // Abort in-flight fetches on unmount. Objects are disposed on state transitions
   // (deselect/replace) so StrictMode's simulated unmount/remount does not invalidate preserved state.
   useEffect(() => {
     const controllers = controllersRef.current
@@ -83,7 +89,7 @@ export function useStlModels(
 
     setStates((prev) => {
       let changed = false
-      const next: Record<string, StlLoadState> = {}
+      const next: Record<string, ModelLoadState> = {}
       for (const [id, state] of Object.entries(prev)) {
         if (wantedIds.has(id)) {
           next[id] = state
@@ -121,24 +127,24 @@ export function useStlModels(
           }
           const buffer = await response.arrayBuffer()
           if (controller.signal.aborted) return
-          const geometry = prepareStlGeometry(buffer)
+          const object = await prepareModel(buffer, file.format)
           if (controller.signal.aborted) {
-            geometry.dispose()
+            disposeModelObject(object)
             return
           }
           if (controllersRef.current.get(file.id) !== controller) {
-            geometry.dispose()
+            disposeModelObject(object)
             return
           }
           setStates((prev) => {
             const old = prev[file.id]
-            if (old?.status === 'ready' && old.geometry !== geometry) old.geometry.dispose()
-            return { ...prev, [file.id]: { status: 'ready', geometry } }
+            if (old?.status === 'ready' && old.object !== object) disposeModelObject(old.object)
+            return { ...prev, [file.id]: { status: 'ready', object } }
           })
         } catch (error) {
           if (controller.signal.aborted) return
           if (controllersRef.current.get(file.id) !== controller) return
-          const message = error instanceof Error ? error.message : 'Failed to load STL model.'
+          const message = error instanceof Error ? error.message : 'Failed to load model.'
           setStates((prev) => ({ ...prev, [file.id]: { status: 'error', message } }))
         } finally {
           if (controllersRef.current.get(file.id) === controller) {

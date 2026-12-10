@@ -4,9 +4,10 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { Vector3 } from 'three'
+import type { Mesh, Object3D } from 'three'
 import { ProceduralFrame } from '../ProceduralFrame'
-import type { StlLoadState } from '../stl/useStlModels'
-import { isRenderableStl } from '../stl/useStlModels'
+import type { ModelLoadState } from '../stl/useStlModels'
+import { isRenderableModelFile } from '../stl/useStlModels'
 import type { ProjectFile, Vec3 } from '../../../data/types'
 import { DEFAULT_CAMERA, DEFAULT_TARGET, DRAG_SCALE, FALLBACK_TINT } from '../viewerConstants'
 
@@ -37,10 +38,37 @@ export interface SceneCanvasProps {
   readonly dragTogether: boolean
   /** Bumped by the reset-camera button; the canvas recentres when it changes. */
   readonly resetSignal: number
-  /** Loaded STL states keyed by file id. */
-  readonly stlStates: Readonly<Record<string, StlLoadState>>
+  /** Loaded model states keyed by file id. */
+  readonly modelStates: Readonly<Record<string, ModelLoadState>>
   /** Camera-relative XZ world delta for a drag movement. */
   readonly onDragDelta: (delta: { x: number; z: number }) => void
+}
+
+/** Applies viewer display options to a loaded model object. */
+const LoadedModel: FC<{ object: Object3D; tint: number; wireframe: boolean; format: string }> = ({
+  object,
+  tint,
+  wireframe,
+  format,
+}) => {
+  useEffect(() => {
+    object.traverse((node) => {
+      const mesh = node as Mesh
+      if (!mesh.isMesh) return
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const material of materials) {
+        if (!material || typeof material !== 'object') continue
+        if ('wireframe' in material) (material as { wireframe: boolean }).wireframe = wireframe
+        if (format === 'stl' && 'color' in material) {
+          const mat = material as { color?: { set?: (v: number) => void }; map?: unknown }
+          // Only override color for plain (non-textured) STL materials.
+          if (!mat.map && typeof mat.color?.set === 'function') mat.color.set(tint)
+        }
+      }
+    })
+  }, [object, tint, wireframe, format])
+
+  return <primitive object={object} />
 }
 
 /** Recentres the camera and orbit target when the reset signal changes. */
@@ -107,7 +135,7 @@ export const SceneCanvas: FC<SceneCanvasProps> = ({
   positions,
   dragTogether,
   resetSignal,
-  stlStates,
+  modelStates,
   onDragDelta,
 }) => {
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
@@ -159,8 +187,8 @@ export const SceneCanvas: FC<SceneCanvasProps> = ({
             const selected = selectedIds.has(file.id)
             const position = positions[file.id] ?? { x: 0, y: 0, z: 0 }
             const visible = !imageOverlayActive && selected
-            const stlState = stlStates[file.id]
-            const renderableStl = isRenderableStl(file)
+            const modelState = modelStates[file.id]
+            const renderableModel = isRenderableModelFile(file)
 
             return (
               <group
@@ -169,16 +197,14 @@ export const SceneCanvas: FC<SceneCanvasProps> = ({
                 position={[position.x, position.y, position.z]}
                 rotation={[(rotation.x * Math.PI) / 180, (rotation.y * Math.PI) / 180, (rotation.z * Math.PI) / 180]}
               >
-                {renderableStl ? (
-                  stlState?.status === 'ready' ? (
-                    <mesh geometry={stlState.geometry} castShadow receiveShadow>
-                      <meshStandardMaterial
-                        color={file.staging?.tint ?? FALLBACK_TINT}
-                        roughness={0.45}
-                        metalness={0.1}
-                        wireframe={wireframe}
-                      />
-                    </mesh>
+                {renderableModel ? (
+                  modelState?.status === 'ready' ? (
+                    <LoadedModel
+                      object={modelState.object}
+                      tint={file.staging?.tint ?? FALLBACK_TINT}
+                      wireframe={wireframe}
+                      format={file.format}
+                    />
                   ) : null
                 ) : (
                   <ProceduralFrame

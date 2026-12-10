@@ -348,8 +348,11 @@ func TestFiles(t *testing.T) {
 		t.Errorf("bbox = %+v, want {12 5 4}", bb)
 	}
 	threeMF := byID["files/Notebook v1.3mf"]
-	if threeMF.Renderable || threeMF.Format != "3mf" || threeMF.Kind != KindModel {
-		t.Errorf("3mf = %+v, want non-renderable model", threeMF)
+	if !threeMF.Renderable || threeMF.Format != "3mf" || threeMF.Kind != KindModel {
+		t.Errorf("3mf = %+v, want renderable model", threeMF)
+	}
+	if threeMF.TriangleCount != nil {
+		t.Errorf("3mf triangleCount = %v, want nil (only STL inspected)", threeMF.TriangleCount)
 	}
 	pngFile := byID["images/cover.png"]
 	if pngFile.Kind != KindImage || pngFile.WidthPx == nil || *pngFile.WidthPx != 2 || pngFile.HeightPx == nil || *pngFile.HeightPx != 3 {

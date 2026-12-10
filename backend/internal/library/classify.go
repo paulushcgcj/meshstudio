@@ -7,8 +7,8 @@ import (
 
 // Format and kind vocabularies. The format enum follows the library survey
 // (which overrides the contract): every extension measured on the NAS is
-// named, and renderable stays true only for binary-parseable .stl because the
-// frontend feeds bytes straight to three.js STLLoader.
+// named. Renderable is true for formats the frontend can load in-browser
+// (STL/OBJ/3MF/GLB/GLTF).
 var modelExts = map[string]bool{
 	"stl": true, "obj": true, "3mf": true, "glb": true, "gltf": true,
 	"step": true, "chitubox": true, "lys": true, "zip": true,
@@ -66,6 +66,16 @@ func isHidden(name string) bool {
 }
 
 func isModelExt(ext string) bool { return modelExts[ext] }
+
+// isRenderableModelFormat reports whether the frontend can render this model format in-browser.
+func isRenderableModelFormat(format string) bool {
+	switch format {
+	case "stl", "obj", "3mf", "glb", "gltf":
+		return true
+	default:
+		return false
+	}
+}
 
 // isProject decides a directory's role by its contents, never by its name:
 // the library mixes downloaded projects (files/ + images/ + info.md),

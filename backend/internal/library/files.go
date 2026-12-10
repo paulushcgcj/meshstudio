@@ -90,7 +90,7 @@ func (r *Repo) FilesPage(ctx context.Context, rel, kind string, offset, limit in
 			Format:     e.Format,
 			SizeBytes:  e.Size,
 			SizeMB:     round1MB(e.Size),
-			Renderable: e.Format == "stl",
+			Renderable: isRenderableModelFormat(e.Format),
 		}
 		if e.Format == "stl" {
 			geo, err := InspectSTL(ctx, e.Abs, e.Size)
@@ -314,7 +314,7 @@ func (r *Repo) Files(ctx context.Context, rel, kind string) ([]ProjectFile, erro
 			Format:     e.Format,
 			SizeBytes:  e.Size,
 			SizeMB:     round1MB(e.Size),
-			Renderable: e.Format == "stl",
+			Renderable: isRenderableModelFormat(e.Format),
 		}
 		if e.Format == "stl" {
 			geo, err := InspectSTL(ctx, e.Abs, e.Size)

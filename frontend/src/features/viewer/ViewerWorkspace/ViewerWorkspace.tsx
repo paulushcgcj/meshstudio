@@ -10,7 +10,7 @@ import { CanvasErrorBoundary } from '../../../components/chrome/CanvasErrorBound
 import { TransformToolsCard } from '../TransformToolsCard'
 import { INITIAL_ROTATION } from '../viewerConstants'
 import type { ProjectFile, ProjectMeta, Vec3 } from '../../../data/types'
-import { useStlModels } from '../stl/useStlModels'
+import { isRenderableModelFile, useStlModels } from '../stl/useStlModels'
 import { parseFrontmatter, deriveDocumentTitle } from '../../../lib/frontmatter'
 import { cx } from '../../../lib/cx'
 
@@ -87,7 +87,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
     () => new Set(models.filter((file) => file.staging?.initiallyVisible).map((file) => file.id)),
   )
 
-  const stlStates = useStlModels(address, files, selectedIds)
+  const modelStates = useStlModels(address, files, selectedIds)
   const [activeImageId, setActiveImageId] = useState<string | null>(null)
   const [rotation, setRotation] = useState<Vec3>(INITIAL_ROTATION)
   const [dragTogether, setDragTogether] = useState(false)
@@ -189,9 +189,9 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
 
   const activeImage = activeImageId ? files.find((file) => file.id === activeImageId) : undefined
   const selectedCount = models.filter((file) => selectedIds.has(file.id)).length
-  const stlIssues = models.flatMap((file) => {
-    if (!selectedIds.has(file.id)) return []
-    const state = stlStates[file.id]
+  const modelIssues = models.flatMap((file) => {
+    if (!selectedIds.has(file.id) || !isRenderableModelFile(file)) return []
+    const state = modelStates[file.id]
     if (!state || state.status === 'ready') return []
     if (state.status === 'loading') {
       return [{ kind: 'loading' as const, id: file.id, message: `Loading ${file.name}…` }]
@@ -212,7 +212,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
             positions={positions}
             dragTogether={dragTogether}
             resetSignal={resetSignal}
-            stlStates={stlStates}
+            modelStates={modelStates}
             onDragDelta={handleDragDelta}
           />
         </CanvasErrorBoundary>
@@ -237,7 +237,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
           </div>
         ) : null}
 
-        {!activeImage && stlIssues.length > 0 ? (
+        {!activeImage && modelIssues.length > 0 ? (
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex flex-col gap-gutter-xs pointer-events-none">
             {stlIssues.map((issue) => (
               <div

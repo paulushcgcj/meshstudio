@@ -211,11 +211,20 @@ function parseCursor(cursor: string | undefined): number {
 }
 
 function clampLimit(limit: number | undefined): number {
-  if (limit === undefined) return 200
+  if (limit === undefined) return 10
   if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
     throw new Error(`invalid limit: ${String(limit)}`)
   }
   return limit
+}
+
+function isRenderableModelFormat(format: MeshFormat): boolean {
+  return format === 'stl' || format === 'obj' || format === '3mf' || format === 'glb' || format === 'gltf'
+}
+
+function normalizeRenderable(file: ProjectFile): ProjectFile {
+  const renderable = file.kind === 'model' && isRenderableModelFormat(file.format)
+  return file.renderable === renderable ? file : { ...file, renderable }
 }
 
 export const fixtureRepository: MeshRepository = {
@@ -224,7 +233,7 @@ export const fixtureRepository: MeshRepository = {
   getProjectMeta: (address) => defer(() => fixtureMeta(address)),
   getFiles: (address, _signal, options) =>
     defer(() => {
-      const files = fixtures.filesFor(requireSummary(address).designId)
+      const files = fixtures.filesFor(requireSummary(address).designId).map(normalizeRenderable)
       const offset = parseCursor(options?.cursor)
       const limit = clampLimit(options?.limit)
       const items = files.slice(offset, offset + limit)
@@ -299,7 +308,7 @@ function normalizeFile(wire: WireFile): ProjectFile {
     kind,
     format,
     sizeBytes: wire.sizeBytes ?? 0,
-    renderable: kind === 'model' && format === 'stl',
+    renderable: kind === 'model' && isRenderableModelFormat(format),
     ...(wire.triangleCount === undefined ? {} : { triangleCount: wire.triangleCount }),
     ...(wire.vertexCount === undefined ? {} : { vertexCount: wire.vertexCount }),
     ...(wire.boundingBoxMm === undefined ? {} : { boundingBoxMm: wire.boundingBoxMm }),

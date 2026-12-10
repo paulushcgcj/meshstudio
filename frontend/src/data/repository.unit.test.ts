@@ -110,11 +110,12 @@ describe('fixtureRepository', () => {
     expect(threeMf?.kind).toBe('model')
   })
 
-  it('marks only true STL bytes as loadable', async () => {
+  it('marks browser-renderable model formats as loadable', async () => {
     const { items } = await fixtureRepository.getFiles(FEATURED)
 
     for (const file of items.filter((f) => f.kind === 'model')) {
-      expect(file.renderable).toBe(file.format === 'stl')
+      const expected = ['stl', 'obj', '3mf', 'glb', 'gltf'].includes(file.format)
+      expect(file.renderable).toBe(expected)
     }
   })
 
