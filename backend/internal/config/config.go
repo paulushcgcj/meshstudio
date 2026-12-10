@@ -10,7 +10,9 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -20,6 +22,8 @@ const (
 	// DefaultExclude lists the scratch directories at the library root that
 	// are downloader working areas, not model categories.
 	DefaultExclude = "mnemon,9-Downloads,to_ssd"
+	// DefaultConvertTimeout bounds one headless Blender run for .blend files.
+	DefaultConvertTimeout = 120 * time.Second
 )
 
 // Config holds every runtime setting for the server.
@@ -28,6 +32,14 @@ type Config struct {
 	ModelRoot  string
 	Exclude    []string
 	CORSOrigin string
+
+	// Blender/.blend -> GLB conversion (internal/convert). BlenderImage
+	// switches conversion to the sandboxed docker runner; empty means exec
+	// BlenderBin locally. ConvertDir empty means the OS user cache dir.
+	BlenderBin     string
+	BlenderImage   string
+	ConvertDir     string
+	ConvertTimeout time.Duration
 }
 
 // Load reads configuration from the environment and validates it.
@@ -37,6 +49,11 @@ func Load() (*Config, error) {
 		ModelRoot:  envOr("MESHSTUDIO_MODEL_ROOT", DefaultModelRoot),
 		CORSOrigin: strings.TrimSpace(os.Getenv("MESHSTUDIO_CORS_ORIGIN")),
 		Exclude:    splitList(envOr("MESHSTUDIO_EXCLUDE", DefaultExclude)),
+
+		BlenderBin:     envOr("MESHSTUDIO_BLENDER_BIN", "blender"),
+		BlenderImage:   strings.TrimSpace(os.Getenv("MESHSTUDIO_BLENDER_IMAGE")),
+		ConvertDir:     strings.TrimSpace(os.Getenv("MESHSTUDIO_CONVERT_DIR")),
+		ConvertTimeout: envDurationOr("MESHSTUDIO_CONVERT_TIMEOUT", DefaultConvertTimeout),
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -47,6 +64,9 @@ func Load() (*Config, error) {
 // Validate checks the listen address, the CORS origin, and that the model
 // root exists, is a directory, and can actually be listed.
 func (c *Config) Validate() error {
+	if c.ConvertTimeout <= 0 {
+		return fmt.Errorf("MESHSTUDIO_CONVERT_TIMEOUT %q is not a positive duration", c.ConvertTimeout)
+	}
 	if _, _, err := net.SplitHostPort(c.Addr); err != nil {
 		return fmt.Errorf("MESHSTUDIO_ADDR %q is not a valid listen address (want host:port or :port): %w", c.Addr, err)
 	}
@@ -81,6 +101,22 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// envDurationOr parses the variable as a Go duration; on parse failure the
+// zero value is returned so Validate rejects it with a named error.
+func envDurationOr(key string, fallback time.Duration) time.Duration {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return fallback
+	}
+	if d, err := time.ParseDuration(v); err == nil {
+		return d
+	}
+	if secs, err := strconv.Atoi(v); err == nil {
+		return time.Duration(secs) * time.Second
+	}
+	return 0
 }
 
 func splitList(raw string) []string {

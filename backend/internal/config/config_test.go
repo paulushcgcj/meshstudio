@@ -68,7 +68,7 @@ func TestValidateFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := func() *Config {
-		return &Config{Addr: ":8080", ModelRoot: root}
+		return &Config{Addr: ":8080", ModelRoot: root, ConvertTimeout: DefaultConvertTimeout}
 	}
 	tests := []struct {
 		name      string
@@ -94,5 +94,56 @@ func TestValidateFailures(t *testing.T) {
 				t.Errorf("error %q must mention %q", err, tc.wantInMsg)
 			}
 		})
+	}
+}
+
+func TestLoadBlendOverrides(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("MESHSTUDIO_MODEL_ROOT", root)
+	t.Setenv("MESHSTUDIO_BLENDER_BIN", "/opt/blender/blender")
+	t.Setenv("MESHSTUDIO_BLENDER_IMAGE", "blender-export:4.2")
+	t.Setenv("MESHSTUDIO_CONVERT_DIR", "/var/cache/meshstudio")
+	t.Setenv("MESHSTUDIO_CONVERT_TIMEOUT", "90s")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.BlenderBin != "/opt/blender/blender" {
+		t.Errorf("BlenderBin = %q", cfg.BlenderBin)
+	}
+	if cfg.BlenderImage != "blender-export:4.2" {
+		t.Errorf("BlenderImage = %q", cfg.BlenderImage)
+	}
+	if cfg.ConvertDir != "/var/cache/meshstudio" {
+		t.Errorf("ConvertDir = %q", cfg.ConvertDir)
+	}
+	if cfg.ConvertTimeout.String() != "1m30s" {
+		t.Errorf("ConvertTimeout = %v, want 90s", cfg.ConvertTimeout)
+	}
+}
+
+func TestLoadBlendDefaults(t *testing.T) {
+	t.Setenv("MESHSTUDIO_MODEL_ROOT", t.TempDir())
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.BlenderBin != "blender" {
+		t.Errorf("BlenderBin = %q, want blender", cfg.BlenderBin)
+	}
+	if cfg.BlenderImage != "" {
+		t.Errorf("BlenderImage = %q, want empty (local mode)", cfg.BlenderImage)
+	}
+	if cfg.ConvertTimeout != DefaultConvertTimeout {
+		t.Errorf("ConvertTimeout = %v, want %v", cfg.ConvertTimeout, DefaultConvertTimeout)
+	}
+}
+
+func TestLoadConvertTimeoutInvalid(t *testing.T) {
+	t.Setenv("MESHSTUDIO_MODEL_ROOT", t.TempDir())
+	t.Setenv("MESHSTUDIO_CONVERT_TIMEOUT", "soon")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "MESHSTUDIO_CONVERT_TIMEOUT") {
+		t.Errorf("err = %v, want MESHSTUDIO_CONVERT_TIMEOUT named failure", err)
 	}
 }

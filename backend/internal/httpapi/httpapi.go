@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/paulushcgcj/meshstudio/backend/internal/convert"
 	"github.com/paulushcgcj/meshstudio/backend/internal/library"
 )
 
@@ -24,7 +25,10 @@ func sprintf(format string, args ...any) string { return fmt.Sprintf(format, arg
 
 type server struct {
 	repo *library.Repo
-	log  *slog.Logger
+	// blend converts .blend sources to cached GLBs; nil disables the
+	// feature and the asset endpoint answers 501 for blend files.
+	blend *convert.Converter
+	log   *slog.Logger
 }
 
 // NewRouter wires the API. Routing uses the stdlib Go 1.22+ ServeMux with
@@ -36,8 +40,8 @@ type server struct {
 // slashes, which cannot sit in front of a sub-resource in a ServeMux pattern
 // (a trailing wildcard must end the pattern). Project resources therefore
 // take the path as a query parameter: /api/v1/project/files?path=Animes/....
-func NewRouter(repo *library.Repo, corsOrigin string, log *slog.Logger) http.Handler {
-	s := &server{repo: repo, log: log}
+func NewRouter(repo *library.Repo, blend *convert.Converter, corsOrigin string, log *slog.Logger) http.Handler {
+	s := &server{repo: repo, blend: blend, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	mux.HandleFunc("GET /api/v1/folders", s.handleFolders)
@@ -261,6 +265,12 @@ func (s *server) writeError(w http.ResponseWriter, err error, notFoundCode, notF
 	case errors.Is(err, library.ErrNotFile):
 		writeProblem(w, http.StatusNotFound, "asset_not_found", "Asset not found",
 			"no such file in the project")
+	case errors.Is(err, convert.ErrUnavailable):
+		writeProblem(w, http.StatusNotImplemented, "converter_unavailable", "Converter unavailable",
+			"this server has no usable Blender converter; .blend previews need MESHSTUDIO_BLENDER_BIN or MESHSTUDIO_BLENDER_IMAGE")
+	case errors.Is(err, convert.ErrFailed):
+		writeProblem(w, http.StatusUnprocessableEntity, "conversion_failed", "Conversion failed",
+			fmt.Sprintf("the Blender converter could not process this file: %v", err))
 	case errors.Is(err, fs.ErrNotExist):
 		writeProblem(w, http.StatusNotFound, notFoundCode, notFoundTitle,
 			"nothing found at the requested path")

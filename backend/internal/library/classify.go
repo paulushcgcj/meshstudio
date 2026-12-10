@@ -8,10 +8,11 @@ import (
 // Format and kind vocabularies. The format enum follows the library survey
 // (which overrides the contract): every extension measured on the NAS is
 // named. Renderable is true for formats the frontend can load in-browser
-// (STL/OBJ/3MF/GLB/GLTF).
+// (STL/OBJ/3MF/GLB/GLTF) plus BLEND, which the backend converts to GLB on
+// request (internal/convert); a server without Blender answers 501 for it.
 var modelExts = map[string]bool{
 	"stl": true, "obj": true, "3mf": true, "glb": true, "gltf": true,
-	"step": true, "chitubox": true, "lys": true, "zip": true,
+	"step": true, "chitubox": true, "lys": true, "zip": true, "blend": true,
 }
 
 var imageExts = map[string]bool{"png": true, "jpg": true, "jpeg": true, "gif": true, "webp": true}
@@ -36,7 +37,7 @@ func extOf(name string) string {
 // "unknown" rather than a guess.
 func Format(name string) string {
 	switch ext := extOf(name); ext {
-	case "stl", "3mf", "glb", "gltf", "obj", "step", "chitubox", "lys", "zip",
+	case "stl", "3mf", "glb", "gltf", "obj", "step", "chitubox", "lys", "zip", "blend",
 		"png", "gif", "webp", "md", "txt":
 		return ext
 	case "jpg", "jpeg":
@@ -67,10 +68,14 @@ func isHidden(name string) bool {
 
 func isModelExt(ext string) bool { return modelExts[ext] }
 
-// isRenderableModelFormat reports whether the frontend can render this model format in-browser.
+// isRenderableModelFormat reports whether the frontend can render this model
+// format: natively in-browser for STL/OBJ/3MF/GLB/GLTF, and for BLEND via the
+// backend's on-demand GLB conversion (the asset endpoint answers 501 with a
+// problem+json detail when no converter is installed, which the viewer shows
+// as a load error rather than a silent no-op).
 func isRenderableModelFormat(format string) bool {
 	switch format {
-	case "stl", "obj", "3mf", "glb", "gltf":
+	case "stl", "obj", "3mf", "glb", "gltf", "blend":
 		return true
 	default:
 		return false

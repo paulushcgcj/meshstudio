@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/paulushcgcj/meshstudio/backend/internal/library"
@@ -64,13 +65,45 @@ func (s *server) handleAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 
+	// .blend bytes are useless to a browser; serve the cached GLB conversion
+	// instead (same URL, same ETag basis, transparent to the loader).
+	if library.Format(file) == "blend" {
+		blendAbs := f.Name()
+		f.Close()
+		if s.blend == nil {
+			writeProblem(w, http.StatusNotImplemented, "converter_unavailable", "Converter unavailable",
+				"this server has no Blender converter; .blend previews need MESHSTUDIO_BLENDER_BIN or MESHSTUDIO_BLENDER_IMAGE")
+			return
+		}
+		glbPath, err := s.blend.GLB(r.Context(), blendAbs, st.ModTime(), st.Size())
+		if err != nil {
+			s.writeError(w, err, "", "")
+			return
+		}
+		converted, err := os.Open(glbPath)
+		if err != nil {
+			s.writeError(w, err, "", "")
+			return
+		}
+		defer converted.Close()
+		f = converted
+		if cst, err := converted.Stat(); err == nil {
+			st = cst
+		}
+	}
+
 	etag := fmt.Sprintf(`"%x-%x"`, st.ModTime().UnixNano(), st.Size())
 	w.Header().Set("ETag", etag)
 	// Downgraded from the contract's immutable caching (its OQ-006 clause):
 	// the NAS tree is mutated in place by hand and by the downloader, so
 	// path→content is not stable enough to promise "immutable".
 	w.Header().Set("Cache-Control", "private, max-age=300, must-revalidate")
-	w.Header().Set("Content-Type", contentType(library.Format(file)))
+	format := library.Format(file)
+	content := contentType(format)
+	if format == "blend" {
+		content = "model/gltf-binary"
+	}
+	w.Header().Set("Content-Type", content)
 	w.Header().Set("Accept-Ranges", "bytes")
 
 	// ServeContent owns Range/If-Range/If-None-Match/HEAD semantics; the

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/paulushcgcj/meshstudio/backend/internal/config"
+	"github.com/paulushcgcj/meshstudio/backend/internal/convert"
 	"github.com/paulushcgcj/meshstudio/backend/internal/httpapi"
 	"github.com/paulushcgcj/meshstudio/backend/internal/library"
 )
@@ -36,13 +37,19 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("model library: %w", err)
 	}
+	blender := convert.New(convert.Options{
+		Bin:     cfg.BlenderBin,
+		Image:   cfg.BlenderImage,
+		Dir:     cfg.ConvertDir,
+		Timeout: cfg.ConvertTimeout,
+	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewRouter(repo, cfg.CORSOrigin, logger),
+		Handler:           httpapi.NewRouter(repo, blender, cfg.CORSOrigin, logger),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

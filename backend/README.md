@@ -33,6 +33,31 @@ occurrence of `/mnt/nas/STL` in the code is the default constant.
 | `MESHSTUDIO_ADDR` | `:8080` | Listen address (`host:port` or `:port`). |
 | `MESHSTUDIO_EXCLUDE` | `mnemon,9-Downloads,to_ssd` | Comma-separated **top-level** entries to hide completely (downloader scratch dirs). They are unlistable *and* unresolvable — requests for them 404. |
 | `MESHSTUDIO_CORS_ORIGIN` | *(empty = CORS off)* | Single allowed browser origin, e.g. `http://localhost:5173`. Enables GET/HEAD/OPTIONS CORS with the `Range` header and preflight support. |
+| `MESHSTUDIO_BLENDER_BIN` | `blender` | Blender executable used to convert `.blend` assets to GLB (name on `PATH` or absolute). |
+| `MESHSTUDIO_BLENDER_IMAGE` | *(empty = local mode)* | Sandbox image (built from `deploy/blender/`); when set, conversions run via `docker run --network=none --memory=2g …` with the source mounted read-only. |
+| `MESHSTUDIO_CONVERT_DIR` | OS user cache under `meshstudio/convert` | Where cached GLBs live. The library root is never written to. |
+| `MESHSTUDIO_CONVERT_TIMEOUT` | `120s` | Max duration of one Blender run (`Go` duration or plain seconds). |
+
+### `.blend` conversion
+
+The library root stays strictly read-only. `.blend` assets are converted with a
+headless Blender (`-b … --disable-autoexec`) into `MESHSTUDIO_CONVERT_DIR`,
+keyed by path+mtime+size, and re-served from that cache. **Treat `.blend` files
+as untrusted input**: they can embed Python. `--disable-autoexec` stops
+file-internal startup scripts, but the containment story for a shared or
+internet-facing deployment is `MESHSTUDIO_BLENDER_IMAGE` — the pinned sandbox
+in `deploy/blender/` runs with `--network=none --memory=2g --cpus=2
+--pids-limit=256`, the source mounted read-only, and only the cache directory
+writable:
+
+```bash
+docker build -t blender-export:4.2 backend/deploy/blender
+MESHSTUDIO_BLENDER_IMAGE=blender-export:4.2 go run ./cmd/meshstudio-server
+```
+
+Without any converter, `.blend` listings still appear (`renderable: true`) but
+their asset requests answer `501 converter_unavailable`, which the viewer shows
+as a load error rather than a silent no-op.
 
 ## Endpoints (all GET, base `/api/v1`)
 
@@ -42,15 +67,16 @@ occurrence of `/mnt/nas/STL` in the code is the default constant.
 | `/folders` | `path` (optional, root-relative), `depth=1\|all` (default `1`) | One `FolderNode`, lazily: categories (with contents-derived counts) and projects at that level. `depth=all` recurses through **categories only**, capped at 400 expansions / depth 6. `ETag` (weak) + `Cache-Control: private, max-age=30, must-revalidate`; honours `If-None-Match`. |
 | `/project` | `path` (required) | `ProjectSummary`. |
 | `/project/meta` | `path` | `ProjectMeta` breadcrumbs (from `info.md` frontmatter when present, directory-derived fallbacks otherwise). |
-| `/project/files` | `path` (required), `kind=3d\|image\|all` (default `all`), `limit` (1-500, default `200`), `cursor` (opaque, from prior `nextCursor`) | `{items: ProjectFile[], nextCursor: string|null, total: null, truncated: bool}`. `items` are the requested page in deterministic path order; `nextCursor` is set when more matching files exist. STL entries include `triangleCount` (binary header, `(size-84)/50`) and, for files ≤ 32 MB, a streamed `boundingBoxMm`; `widthPx`/`heightPx` for png/jpg. `renderable: true` only for `format: "stl"`. |
+| `/project/files` | `path` (required), `kind=3d\|image\|all` (default `all`), `limit` (1-500, default `200`), `cursor` (opaque, from prior `nextCursor`) | `{items: ProjectFile[], nextCursor: string|null, total: null, truncated: bool}`. `items` are the requested page in deterministic path order; `nextCursor` is set when more matching files exist. STL entries include `triangleCount` (binary header, `(size-84)/50`) and, for files ≤ 32 MB, a streamed `boundingBoxMm`; `widthPx`/`heightPx` for png/jpg. `renderable: true` for `stl`, `obj`, `3mf`, `glb`, `gltf` (browser-native) and `blend` (the `/asset` endpoint serves its GLB conversion; `501` when no converter is configured). |
 | `/project/info` | `path`, `doc=info\|page` (default `info`) | Raw `text/markdown` bytes of `info.md` **or** `page.md` — the two documents are never conflated. 404 `info_not_found` when absent (the common case: only ~52 of ~102 projects have metadata). |
 | `/project/assembly` | `path` | `assembly.json` passthrough when the project declares one, else 404 `assembly_not_found` (client falls back to deriving parts from `/files`). |
-| `/project/asset` | `path`, `file` (project-relative, may contain `/`) | Raw bytes via `http.ServeContent`: `Accept-Ranges: bytes`, full `Range`/`If-Range` support, strong `ETag` (mtime+size), `Last-Modified`, conditional 304. Content types: `model/stl`, `model/3mf`, `model/gltf-binary`, `model/obj`, `application/step`, `image/png`, `image/jpeg`, `image/webp`, `text/markdown`, `text/plain`, `application/zip`, else `application/octet-stream`. |
+| `/project/asset` | `path`, `file` (project-relative, may contain `/`) | Raw bytes via `http.ServeContent`: `Accept-Ranges: bytes`, full `Range`/`If-Range` support, strong `ETag` (mtime+size), `Last-Modified`, conditional 304. Content types: `model/stl`, `model/3mf`, `model/gltf-binary`, `model/obj`, `application/step`, `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `text/markdown`, `text/plain`, `application/zip`, else `application/octet-stream`. `.blend` requests are answered with the cached GLB conversion (`model/gltf-binary`), not the raw file: `501 converter_unavailable` when Blender is not configured, `422 conversion_failed` when the run fails. |
 
 Errors are RFC 9457 `application/problem+json` with the contract's codes:
 `invalid_path`, `invalid_query`, `project_not_found`, `folder_not_found`,
 `asset_not_found`, `info_not_found`, `assembly_not_found`,
-`library_unavailable` (409), `range_not_satisfiable` (416), `internal` (500),
+`library_unavailable` (409), `range_not_satisfiable` (416),
+`converter_unavailable` (501), `conversion_failed` (422), `internal` (500),
 plus `not_found`/`method_not_allowed` for unknown API routes.
 
 ### Deviations from the contract (survey-driven)
@@ -68,7 +94,8 @@ plus `not_found`/`method_not_allowed` for unknown API routes.
    tree is mutated in place, so assets get `private, max-age=300,
    must-revalidate` with a strong ETag instead of `immutable`.
 4. **`format` enum** is the survey's extended set (`stl 3mf glb gltf obj step
-   chitubox lys zip png jpg webp md txt unknown`); `jpeg` folds to `jpg`.
+   chitubox lys blend zip png jpg webp gif md txt unknown`); `jpeg` folds to
+   `jpg`.
 5. **No gzip.** Responses are identity-coded (JSON payloads are one level
    small; binaries must not be gzipped for byte-range serving).
 6. **`/project/metadata`** (frontmatter-as-record) is not implemented — the

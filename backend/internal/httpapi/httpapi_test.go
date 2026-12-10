@@ -7,14 +7,22 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/paulushcgcj/meshstudio/backend/internal/convert"
 	"github.com/paulushcgcj/meshstudio/backend/internal/library"
 	"github.com/paulushcgcj/meshstudio/backend/internal/testtree"
 )
 
 func newTestRouter(t *testing.T, corsOrigin string) (http.Handler, *testtree.Tree) {
+	t.Helper()
+	return newTestRouterBlend(t, corsOrigin, nil)
+}
+
+func newTestRouterBlend(t *testing.T, corsOrigin string, blend *convert.Converter) (http.Handler, *testtree.Tree) {
 	t.Helper()
 	tr := testtree.Standard(t)
 	repo, err := library.New(tr.Root(), []string{"mnemon"})
@@ -22,7 +30,7 @@ func newTestRouter(t *testing.T, corsOrigin string) (http.Handler, *testtree.Tre
 		t.Fatalf("library.New: %v", err)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return NewRouter(repo, corsOrigin, log), tr
+	return NewRouter(repo, blend, corsOrigin, log), tr
 }
 
 func do(t *testing.T, h http.Handler, method, target string, headers map[string]string) *httptest.ResponseRecorder {
@@ -602,6 +610,77 @@ func TestCORS(t *testing.T) {
 		rec := do(t, h, http.MethodGet, "/api/v1/health", map[string]string{"Origin": origin})
 		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
 			t.Errorf("CORS must be off by default, got %q", got)
+		}
+	})
+}
+
+// TestBlendAsset covers the .blend -> GLB asset path end to end: a clear
+// 501 without a converter, cached GLB bytes with one, and a typed 422 when
+// the conversion itself fails.
+func TestBlendAsset(t *testing.T) {
+	blendQuery := func(rel, file string) string {
+		return "/api/v1/project/asset?path=" + url.QueryEscape(rel) + "&file=" + url.QueryEscape(file)
+	}
+
+	t.Run("no converter answers 501 problem+json", func(t *testing.T) {
+		h, tr := newTestRouter(t, "")
+		tr.Write(testtree.CricutRel+"/sculpt.blend", "BLEND-BINARY-PLACEHOLDER")
+		rec := get(t, h, blendQuery(testtree.CricutRel, "sculpt.blend"))
+		if rec.Code != http.StatusNotImplemented {
+			t.Fatalf("status = %d, want 501", rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), "converter_unavailable") {
+			t.Errorf("body = %s, want converter_unavailable", rec.Body.String())
+		}
+	})
+
+	t.Run("stub blender output is served as glb", func(t *testing.T) {
+		dir := t.TempDir()
+		stub := filepath.Join(dir, "fake-blender")
+		// Last argv is the output path (the `--` convention).
+		script := "#!/bin/sh\nfor last in \"$@\"; do :; done\nprintf 'GLB!BYTES' > \"$last\"\n"
+		if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		conv := convert.New(convert.Options{Bin: stub, Dir: filepath.Join(dir, "cache")})
+		h, tr := newTestRouterBlend(t, "", conv)
+		tr.Write(testtree.CricutRel+"/sculpt.blend", "BLEND-BINARY-PLACEHOLDER")
+
+		rec := get(t, h, blendQuery(testtree.CricutRel, "sculpt.blend"))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
+		}
+		if got := rec.Header().Get("Content-Type"); got != "model/gltf-binary" {
+			t.Errorf("content-type = %q, want model/gltf-binary", got)
+		}
+		if rec.Body.String() != "GLB!BYTES" {
+			t.Errorf("body = %q, want the converted bytes", rec.Body.String())
+		}
+
+		// Second request is served from the cache (stub would overwrite again;
+		// identity is what matters: same bytes, no error).
+		rec2 := get(t, h, blendQuery(testtree.CricutRel, "sculpt.blend"))
+		if rec2.Code != http.StatusOK || rec2.Body.String() != "GLB!BYTES" {
+			t.Errorf("cached serve = %d %q", rec2.Code, rec2.Body.String())
+		}
+	})
+
+	t.Run("failing blender answers 422", func(t *testing.T) {
+		dir := t.TempDir()
+		stub := filepath.Join(dir, "fake-blender")
+		if err := os.WriteFile(stub, []byte("#!/bin/sh\necho boom >&2\nexit 1\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		conv := convert.New(convert.Options{Bin: stub, Dir: filepath.Join(dir, "cache")})
+		h, tr := newTestRouterBlend(t, "", conv)
+		tr.Write(testtree.CricutRel+"/broken.blend", "BLEND-BINARY-PLACEHOLDER")
+
+		rec := get(t, h, blendQuery(testtree.CricutRel, "broken.blend"))
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("status = %d, want 422 (body %s)", rec.Code, rec.Body.String())
+		}
+		if !strings.Contains(rec.Body.String(), "conversion_failed") {
+			t.Errorf("body = %s, want conversion_failed", rec.Body.String())
 		}
 	})
 }
