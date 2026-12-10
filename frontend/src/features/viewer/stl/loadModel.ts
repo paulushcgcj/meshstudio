@@ -43,23 +43,32 @@ export function parseStl(arrayBuffer: ArrayBuffer): BufferGeometry {
  * largest dimension equals `targetSize`.
  *
  * Mutates and returns the same object for convenience.
+ *
+ * Object3D transforms compose as M = T·R·S: position offsets are world-space and
+ * are NOT shrunk by `scale`. So the order here must be scale first, then subtract
+ * the *scaled* world centre — the old center-then-scale order left the model
+ * displaced by (1 - scale)·centre, i.e. hundreds of scene units for
+ * millimetre-authored files (invisible past the camera far plane).
  */
 export function normalizeObject3D(object: Object3D, targetSize = MODEL_TARGET_SIZE): Object3D {
-  const box = new Box3().setFromObject(object)
-  const center = new Vector3()
-  box.getCenter(center)
-  object.position.sub(center)
+  object.updateMatrixWorld(true)
 
-  const centered = new Box3().setFromObject(object)
+  const box = new Box3().setFromObject(object)
   const size = new Vector3()
-  centered.getSize(size)
+  box.getSize(size)
   const maxDim = Math.max(size.x, size.y, size.z, 0.0001)
-  const scale = targetSize / maxDim
-  object.scale.setScalar(scale)
+  object.scale.setScalar(targetSize / maxDim)
+  object.updateMatrixWorld(true)
 
   const scaled = new Box3().setFromObject(object)
+  const center = new Vector3()
+  scaled.getCenter(center)
+  object.position.sub(center)
+  object.updateMatrixWorld(true)
+
   // Sit the model on the ground plane (slightly above grid line at y=-0.65 in scene).
-  object.position.y -= scaled.min.y + 0.05
+  const settled = new Box3().setFromObject(object)
+  object.position.y += 0.05 - settled.min.y
   return object
 }
 
