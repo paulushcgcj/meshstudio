@@ -1,43 +1,77 @@
-import { describe, expect, it } from 'vitest'
-import { fixtureRepository } from './repository'
+import { describe, expect, it, vi } from 'vitest'
+import { canonical, createHttpRepository, fixtureRepository } from './repository'
 import { fixtures } from './fixtures'
+import type { ProjectFile } from './types'
 import { formatFromName, kindFromFormat, toDisplayMB } from './types'
 
 /**
- * The seam contract. These tests are what make the future Go swap safe: they assert the shapes the
- * screens depend on, not the incidental values.
+ * The seam contract. These tests are what make the fixture-to-service swap safe: they assert the
+ * shapes and failure modes every screen relies on, and they run against both implementations.
  */
+const FEATURED = '/3d-printing/makerworld/3381811'
+
+describe('canonical', () => {
+  it.each([
+    ['', ''],
+    ['/', ''],
+    ['/a/b', '/a/b'],
+    ['a/b', '/a/b'],
+    ['/a/b/', '/a/b'],
+    ['  /a//b/  ', '/a//b'],
+  ])('normalises %j to %j', (input, expected) => {
+    // The trailing-slash-only case is what keeps three spellings of one folder from becoming three
+    // cache entries.
+    expect(canonical(input)).toBe(expected)
+  })
+})
+
 describe('fixtureRepository', () => {
-  it('answers the workspace root with the categories and projects the directory screen shows', async () => {
-    const root = await fixtureRepository.getFolder([])
+  it('answers the workspace root for an empty path', async () => {
+    const root = await fixtureRepository.getFolder('')
 
     expect(root.name).toBe('3d-printing')
     expect(root.categories).toHaveLength(3)
     expect(root.projects).toHaveLength(3)
   })
 
-  it('rejects an unknown trail with folder_not_found', async () => {
-    await expect(fixtureRepository.getFolder(['nope'])).rejects.toMatchObject({
-      name: 'NotFoundError',
-      code: 'folder_not_found',
-    })
+  it('accepts the root path spelled several ways', async () => {
+    const bare = await fixtureRepository.getFolder('/')
+    const named = await fixtureRepository.getFolder('/3d-printing')
+
+    expect(bare.categories).toHaveLength(named.categories.length)
   })
 
-  it('resolves a nested category through the same call', async () => {
-    const nested = await fixtureRepository.getFolder(['cat-frames'])
+  it('resolves a nested category by its own path, not by position', async () => {
+    const nested = await fixtureRepository.getFolder('/3d-printing/HueForge & Wall Art/Parametric Frames')
 
     expect(nested.name).toBe('Parametric Frames')
     expect(nested.projects).toEqual([])
   })
 
-  it('rejects an unknown project', async () => {
-    await expect(fixtureRepository.getProject('9999999')).rejects.toMatchObject({
+  it('rejects an unknown folder path', async () => {
+    await expect(fixtureRepository.getFolder('/nope')).rejects.toMatchObject({
+      name: 'NotFoundError',
+      code: 'folder_not_found',
+    })
+  })
+
+  it('serves the same project through either of its recorded paths', async () => {
+    const fromPlatform = await fixtureRepository.getProject('/3d-printing/makerworld/3381811')
+    const fromCategory = await fixtureRepository.getProject('/3d-printing/HueForge & Wall Art/3381811')
+
+    expect(fromPlatform.designId).toBe('3381811')
+    expect(fromCategory.designId).toBe(fromPlatform.designId)
+    expect(fromCategory.path).toContain('HueForge')
+  })
+
+  it('rejects an unknown project path', async () => {
+    await expect(fixtureRepository.getProject('/3d-printing/makerworld/9999999')).rejects.toMatchObject({
       code: 'project_not_found',
     })
   })
 
   it('serves the eight files of the featured folder', async () => {
-    const files = await fixtureRepository.getFiles(fixtures.featuredDesignId)
+    const files = await fixtureRepository.getFiles(FEATURED)
 
     expect(files).toHaveLength(8)
     expect(files.filter((f) => f.kind === 'model')).toHaveLength(5)
@@ -45,7 +79,7 @@ describe('fixtureRepository', () => {
   })
 
   it('reclassifies the mockups’ mislabelled containers by filename', async () => {
-    const files = await fixtureRepository.getFiles(fixtures.featuredDesignId)
+    const files = await fixtureRepository.getFiles(FEATURED)
     const threeMf = files.find((f) => f.name === 'HueForge Frame Elements V2.3mf')
     const glb = files.find((f) => f.name === '3848037-preview.glb')
 
@@ -54,45 +88,158 @@ describe('fixtureRepository', () => {
     expect(threeMf?.kind).toBe('model')
   })
 
-  it('marks only true STL bytes as loadable by STLLoader', async () => {
-    const files = await fixtureRepository.getFiles(fixtures.featuredDesignId)
+  it('marks only true STL bytes as loadable', async () => {
+    const files = await fixtureRepository.getFiles(FEATURED)
 
     for (const file of files.filter((f) => f.kind === 'model')) {
       expect(file.renderable).toBe(file.format === 'stl')
     }
   })
 
+  it('fills breadcrumb metadata the folder summary alone cannot provide', async () => {
+    const meta = await fixtureRepository.getProjectMeta(FEATURED)
+
+    expect(meta.designId).toBe('3381811')
+    expect(meta.platform).toBe('makerworld')
+    expect(meta.domain).toBe('3d-printing')
+    expect(meta.sourceUrl).toContain('makerworld.com')
+  })
+
   it('fails with info_not_found for a folder that has no info.md', async () => {
-    await expect(fixtureRepository.getInfoMd('gimbal-rev-c')).rejects.toMatchObject({
+    await expect(fixtureRepository.getInfoMd('/3d-printing/local-cad/gimbal-rev-c')).rejects.toMatchObject({
       code: 'info_not_found',
     })
   })
 
   it('returns raw markdown that actually carries a frontmatter fence', async () => {
-    const raw = await fixtureRepository.getInfoMd(fixtures.featuredDesignId)
+    const raw = await fixtureRepository.getInfoMd(FEATURED)
 
     expect(raw.startsWith('---')).toBe(true)
     expect(raw).toContain('source_platform: makerworld')
   })
 
+  it('synthesises a readable document for other folders that claim one', async () => {
+    const raw = await fixtureRepository.getInfoMd('/3d-printing/makerworld/3104892')
+
+    expect(raw).toContain('# Raspberry Pi 5 Snap Case')
+    expect(raw).toContain('design_id: 3104892')
+  })
+
   it('serves an assembly for the featured project only', async () => {
-    const plan = await fixtureRepository.getAssembly(fixtures.featuredDesignId)
+    const plan = await fixtureRepository.getAssembly(FEATURED)
 
     expect(plan.buildPlateMm).toEqual({ x: 256, y: 256 })
     expect(plan.parts).toHaveLength(5)
     expect(plan.parts.find((p) => p.id === 'corner_joiner')?.initiallySelected).toBe(false)
 
-    await expect(fixtureRepository.getAssembly('3104892')).rejects.toMatchObject({
+    await expect(fixtureRepository.getAssembly('/3d-printing/makerworld/3104892')).rejects.toMatchObject({
       code: 'assembly_not_found',
     })
   })
 
   it('declares all three arrangements for every part', async () => {
-    const plan = await fixtureRepository.getAssembly(fixtures.featuredDesignId)
+    const plan = await fixtureRepository.getAssembly(FEATURED)
 
     for (const part of plan.parts) {
       expect(Object.keys(part.arrangements).sort()).toEqual(['assembled', 'diagonal', 'exploded'])
     }
+  })
+
+  it('builds an asset URL the service understands', () => {
+    const url = fixtureRepository.assetUrl(FEATURED, 'files/Notebook v1.3mf')
+
+    expect(url).toContain('/api/v1/project/asset?')
+    expect(url).toContain(encodeURIComponent(FEATURED))
+    expect(url).toContain(encodeURIComponent('files/Notebook v1.3mf'))
+  })
+})
+
+describe('httpRepository', () => {
+  /** Fetch stub returning one payload; records the URL each call used. */
+  function stubFetch(json: unknown, init: { ok?: boolean; status?: number } = {}) {
+    const calls: string[] = []
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      calls.push(String(input))
+      return {
+        ok: init.ok ?? true,
+        status: init.status ?? 200,
+        statusText: 'OK',
+        json: async () => json,
+        text: async () => (typeof json === 'string' ? json : JSON.stringify(json)),
+      }
+    })
+    globalThis.fetch = fetchImpl as unknown as typeof fetch
+    return calls
+  }
+
+  it('sends the folder path as a query parameter', async () => {
+    const calls = stubFetch({ id: '/Household', name: 'Household', path: ['Household'], categories: [], projects: [] })
+
+    await createHttpRepository('').getFolder('/Household')
+
+    expect(calls[0]).toContain('/api/v1/folders?path=%2FHousehold')
+  })
+
+  it('omits the path parameter for the root so the service sees no empty filter', async () => {
+    const calls = stubFetch({ id: '/', name: 'root', path: [], categories: [], projects: [] })
+
+    await createHttpRepository('').getFolder('')
+
+    expect(calls[0]).not.toContain('path=')
+  })
+
+  it('re-derives format, kind and renderable instead of trusting the payload', async () => {
+    stubFetch([
+      { id: 'a.stl', name: 'a.stl', kind: 'image', format: 'png', sizeBytes: 10, renderable: true },
+      { id: 'b.3mf', name: 'b.3mf', kind: 'model', format: 'stl', sizeBytes: 20, renderable: true },
+    ])
+
+    const files = await createHttpRepository('').getFiles('/x')
+
+    // A server that mislabels a file cannot put an image in the 3D scene or hand a 3MF to STLLoader.
+    expect(files.map((f) => f.kind)).toEqual(['model', 'model'])
+    expect(files.map((f) => f.renderable)).toEqual([true, false])
+  })
+
+  it('translates problem+json failures into typed errors', async () => {
+    stubFetch({ code: 'info_not_found', detail: 'no info.md' }, { ok: false, status: 404 })
+
+    await expect(createHttpRepository('').getInfoMd('/x')).rejects.toMatchObject({
+      name: 'NotFoundError',
+      code: 'info_not_found',
+    })
+  })
+
+  it('surfaces a non-JSON failure without throwing inside the error handler', async () => {
+    globalThis.fetch = vi.fn(async () => ({
+      ok: false,
+      status: 502,
+      statusText: 'Bad Gateway',
+      json: async () => {
+        throw new SyntaxError('not json')
+      },
+    })) as unknown as typeof fetch
+
+    await expect(createHttpRepository('').getFiles('/x')).rejects.toThrow(/502/)
+  })
+
+  it('fills empty metadata from the summary so breadcrumbs stay readable', async () => {
+    stubFetch(
+      { designId: 'Decoration', title: 'Decoration', domain: '', platform: 'local-cad', author: '', updated: '2026-11-24', status: 'inbox' },
+    )
+
+    const meta = await createHttpRepository('').getProjectMeta('/Decoration')
+
+    expect(meta.domain).toBe('local-cad')
+    expect(meta.author).toBe('Unknown author')
+  })
+
+  it('prefixes every request when given an absolute base', async () => {
+    const calls = stubFetch([])
+
+    await createHttpRepository('http://127.0.0.1:8080').getFiles('/x')
+
+    expect(calls[0]).toBe('http://127.0.0.1:8080/api/v1/project/files?path=%2Fx')
   })
 })
 
@@ -102,6 +249,7 @@ describe('format helpers', () => {
     ['model.stl', 'stl'],
     ['part.3mf', '3mf'],
     ['preview.glb', 'glb'],
+    ['thing.obj', 'obj'],
     ['notes.txt', 'txt'],
     ['no-extension', 'unknown'],
     ['UPPER.STL', 'stl'],
@@ -123,23 +271,35 @@ describe('format helpers', () => {
 })
 
 describe('fixture integrity', () => {
-  it('lists every directory project through the same index the screens read', () => {
-    const ids = [...fixtures.projectIndex.keys()]
+  it('indexes every listed project by path', () => {
+    for (const project of fixtures.folderTree.projects) {
+      expect(() => fixtureRepository.getProject(project.path)).not.toThrow()
+    }
+  })
 
-    expect(ids).toContain('3381811')
-    expect(ids.length).toBeGreaterThanOrEqual(6)
+  it('gives every category a distinct path', () => {
+    const paths = new Set<string>()
+    const walk = (nodes: readonly { path: string; children: { categories: readonly unknown[] } }[]): void => {
+      for (const node of nodes) {
+        paths.add(node.path)
+        walk(node.children.categories as never[])
+      }
+    }
+    walk(fixtures.folderTree.categories)
+
+    expect(paths.size).toBe(5)
   })
 
   it('has files for every project so no route can dead-end', () => {
-    for (const id of fixtures.projectIndex.keys()) {
-      expect(fixtures.filesFor(id).length, `files for ${id}`).toBeGreaterThan(0)
+    for (const summary of fixtures.projectIndex.values()) {
+      expect(fixtures.filesFor(summary.designId).length, `files for ${summary.designId}`).toBeGreaterThan(0)
     }
   })
 
   it('keeps every file id unique inside a project', () => {
-    for (const id of fixtures.projectIndex.keys()) {
-      const names = fixtures.filesFor(id).map((f) => f.id)
-      expect(new Set(names).size, `duplicate ids in ${id}`).toBe(names.length)
+    for (const summary of fixtures.projectIndex.values()) {
+      const ids = fixtures.filesFor(summary.designId).map((f: ProjectFile) => f.id)
+      expect(new Set(ids).size, `duplicate ids in ${summary.designId}`).toBe(ids.length)
     }
   })
 })

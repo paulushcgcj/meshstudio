@@ -9,6 +9,7 @@
  */
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { repository } from './repository'
+import type { ProjectAddress } from './types'
 import type {
   AssemblyPlan,
   FolderNode,
@@ -19,80 +20,83 @@ import type {
 
 /** Stable cache keys, exported so invalidation never hand-assembles a tuple. */
 export const queryKeys = {
-  folder: (trail: readonly string[]) => ['folder', trail.join('/') || '~'] as const,
-  project: (designId: string) => ['project', designId] as const,
-  projectMeta: (designId: string) => ['project-meta', designId] as const,
-  files: (designId: string) => ['files', designId] as const,
-  infoMd: (designId: string) => ['info-md', designId] as const,
-  assembly: (designId: string) => ['assembly', designId] as const,
+  /** Root-relative folder path; the workspace root keeps its own entry. */
+  folder: (path: ProjectAddress) => ['folder', path === '' ? '~' : path] as const,
+  project: (address: ProjectAddress) => ['project', address] as const,
+  projectMeta: (address: ProjectAddress) => ['project-meta', address] as const,
+  files: (address: ProjectAddress) => ['files', address] as const,
+  infoMd: (address: ProjectAddress) => ['info-md', address] as const,
+  assembly: (address: ProjectAddress) => ['assembly', address] as const,
 }
 
-export function folderOptions(trail: readonly string[]) {
+export function folderOptions(path: ProjectAddress = '') {
   return queryOptions({
-    queryKey: queryKeys.folder(trail),
-    queryFn: () => repository.getFolder(trail),
+    queryKey: queryKeys.folder(path),
+    queryFn: () => repository.getFolder(path),
   })
 }
 
-export function projectOptions(designId: string) {
+export function projectOptions(address: ProjectAddress) {
   return queryOptions({
-    queryKey: queryKeys.project(designId),
-    queryFn: () => repository.getProject(designId),
+    queryKey: queryKeys.project(address),
+    queryFn: () => repository.getProject(address),
   })
 }
 
-export function projectMetaOptions(designId: string) {
+export function projectMetaOptions(address: ProjectAddress) {
   return queryOptions({
-    queryKey: queryKeys.projectMeta(designId),
-    queryFn: () => repository.getProjectMeta(designId),
+    queryKey: queryKeys.projectMeta(address),
+    queryFn: () => repository.getProjectMeta(address),
   })
 }
 
-export function filesOptions(designId: string) {
+export function filesOptions(address: ProjectAddress) {
   return queryOptions({
-    queryKey: queryKeys.files(designId),
-    queryFn: () => repository.getFiles(designId),
+    queryKey: queryKeys.files(address),
+    queryFn: () => repository.getFiles(address),
   })
 }
 
-export function infoMdOptions(designId: string) {
+export function infoMdOptions(address: ProjectAddress) {
   return queryOptions({
-    queryKey: queryKeys.infoMd(designId),
-    queryFn: () => repository.getInfoMd(designId),
+    queryKey: queryKeys.infoMd(address),
+    queryFn: () => repository.getInfoMd(address),
   })
 }
 
-export function assemblyOptions(designId: string) {
+export function assemblyOptions(address: ProjectAddress) {
   return queryOptions({
-    queryKey: queryKeys.assembly(designId),
-    queryFn: () => repository.getAssembly(designId),
+    queryKey: queryKeys.assembly(address),
+    queryFn: () => repository.getAssembly(address),
   })
 }
 
-export function useFolder(trail: readonly string[]) {
-  return useQuery(folderOptions(trail))
+/** Root folder listing. The screen browses children by following each node's own path. */
+export function useFolder(path: ProjectAddress = '') {
+  return useQuery(folderOptions(path))
 }
 
-export function useProject(designId: string) {
-  return useQuery(projectOptions(designId))
+/** Project summary for one library path. */
+export function useProject(address: ProjectAddress) {
+  return useQuery(projectOptions(address))
 }
 
-/** Breadcrumb metadata; the screens fall back to the summary while it is in flight. */
-export function useProjectMeta(designId: string) {
-  return useQuery(projectMetaOptions(designId))
+/** Breadcrumb metadata; screens fall back to the summary while it is in flight. */
+export function useProjectMeta(address: ProjectAddress) {
+  return useQuery(projectMetaOptions(address))
 }
 
-/** File list plus the selection state the screens overlay on it. */
-export function useProjectFiles(designId: string) {
-  return useQuery(filesOptions(designId))
+/** File list the viewer overlays selection state on. */
+export function useProjectFiles(address: ProjectAddress) {
+  return useQuery(filesOptions(address))
 }
 
-export function useInfoMd(designId: string) {
-  return useQuery(infoMdOptions(designId))
+export function useInfoMd(address: ProjectAddress) {
+  return useQuery(infoMdOptions(address))
 }
 
-export function useAssembly(designId: string) {
-  return useQuery(assemblyOptions(designId))
+export function useAssembly(address: ProjectAddress) {
+  return useQuery(assemblyOptions(address))
 }
 
 /** Narrowed view of a query result a screen can switch on without repeating the union. */

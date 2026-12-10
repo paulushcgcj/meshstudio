@@ -25,9 +25,12 @@ describe('query keys', () => {
     expect(queryKeys.files('2910442')).not.toEqual(queryKeys.files('3381811'))
   })
 
-  it('separates the workspace root from a named trail', () => {
-    expect(queryKeys.folder([])).toEqual(['folder', '~'])
-    expect(queryKeys.folder(['cat-frames'])).toEqual(['folder', 'cat-frames'])
+  it('gives the root its own entry so it never collides with a folder', () => {
+    expect(queryKeys.folder('')).toEqual(['folder', '~'])
+    expect(queryKeys.folder('/3d-printing/HueForge & Wall Art')).toEqual([
+      'folder',
+      '/3d-printing/HueForge & Wall Art',
+    ])
   })
 
   it('does not collide between resource kinds for the same id', () => {
@@ -37,7 +40,7 @@ describe('query keys', () => {
 
 describe('query options', () => {
   it('binds each option set to its repository method and key', () => {
-    const options = folderOptions([])
+    const options = folderOptions('')
     expect(options.queryKey).toEqual(['folder', '~'])
     expect(options.queryFn).toBeTypeOf('function')
   })
@@ -45,42 +48,44 @@ describe('query options', () => {
 
 describe('hooks against the fixture seam', () => {
   it('resolves the root folder', async () => {
-    const { result } = renderHook(() => useFolder([]), { wrapper: wrapper() })
+    const { result } = renderHook(() => useFolder(''), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data?.name).toBe('3d-printing')
+    expect(result.current.data?.categories).toHaveLength(3)
   })
 
   it('resolves the featured project files', async () => {
-    const { result } = renderHook(() => useProjectFiles('3381811'), { wrapper: wrapper() })
+    const { result } = renderHook(() => useProjectFiles('/3d-printing/makerworld/3381811'), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data).toHaveLength(8)
   })
 
   it('resolves project metadata', async () => {
-    const { result } = renderHook(() => useProjectMeta('3381811'), { wrapper: wrapper() })
+    const { result } = renderHook(() => useProjectMeta('/3d-printing/makerworld/3381811'), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data?.designId).toBe('3381811')
+    expect(result.current.data?.sourceUrl).toContain('makerworld')
   })
 
   it('resolves an assembly plan', async () => {
-    const { result } = renderHook(() => useAssembly('3381811'), { wrapper: wrapper() })
+    const { result } = renderHook(() => useAssembly('/3d-printing/makerworld/3381811'), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data?.parts).toHaveLength(5)
   })
 
   it('surfaces info_not_found as an error rather than an empty document', async () => {
-    const { result } = renderHook(() => useInfoMd('gimbal-rev-c'), { wrapper: wrapper() })
+    const { result } = renderHook(() => useInfoMd('/3d-printing/local-cad/gimbal-rev-c'), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect((result.current.error as Error & { code?: string }).code).toBe('info_not_found')
   })
 
   it('surfaces an unknown project as an error', async () => {
-    const { result } = renderHook(() => useProjectMeta('nope'), { wrapper: wrapper() })
+    const { result } = renderHook(() => useProjectMeta('/nope'), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.isError).toBe(true))
   })
