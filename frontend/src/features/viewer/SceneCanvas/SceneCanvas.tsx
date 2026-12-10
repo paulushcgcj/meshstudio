@@ -3,11 +3,12 @@ import { Suspense, useEffect, useRef } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
+import { Vector3 } from 'three'
 import { ProceduralFrame } from '../ProceduralFrame'
 import type { StlLoadState } from '../stl/useStlModels'
 import { isRenderableStl } from '../stl/useStlModels'
 import type { ProjectFile, Vec3 } from '../../../data/types'
-import { DEFAULT_CAMERA, DEFAULT_TARGET, FALLBACK_TINT } from '../viewerConstants'
+import { DEFAULT_CAMERA, DEFAULT_TARGET, DRAG_SCALE, FALLBACK_TINT } from '../viewerConstants'
 
 /**
  * Three.js canvas for the STL workspace.
@@ -38,9 +39,8 @@ export interface SceneCanvasProps {
   readonly resetSignal: number
   /** Loaded STL states keyed by file id. */
   readonly stlStates: Readonly<Record<string, StlLoadState>>
-  readonly onDragStart: (point: { x: number; y: number }) => void
-  readonly onDragMove: (point: { x: number; y: number }) => void
-  readonly onDragEnd: () => void
+  /** Camera-relative XZ world delta for a drag movement. */
+  readonly onDragDelta: (delta: { x: number; z: number }) => void
 }
 
 /** Recentres the camera and orbit target when the reset signal changes. */
@@ -59,6 +59,43 @@ const CameraRig: FC<{
   return null
 }
 
+/** Exposes the live R3F camera to DOM pointer handlers outside the canvas. */
+const CameraBridge: FC<{ cameraRef: { current: import('three').Camera | null } }> = ({ cameraRef }) => {
+  const camera = useThree((state) => state.camera)
+  useEffect(() => {
+    cameraRef.current = camera
+  }, [camera, cameraRef])
+  return null
+}
+
+const RIGHT = new Vector3()
+const UP = new Vector3()
+
+/** Maps a screen-space drag to a camera-relative XZ world delta. */
+function cameraRelativeDelta(
+  camera: import('three').Camera | null,
+  dxScreen: number,
+  dyScreen: number,
+): { x: number; z: number } {
+  if (!camera) {
+    return { x: dxScreen * DRAG_SCALE, z: dyScreen * DRAG_SCALE }
+  }
+  RIGHT.setFromMatrixColumn(camera.matrixWorld, 0)
+  UP.setFromMatrixColumn(camera.matrixWorld, 1)
+  // Project camera axes onto the XZ ground plane so dragging follows the current view.
+  RIGHT.y = 0
+  UP.y = 0
+  if (RIGHT.lengthSq() > 1e-6) RIGHT.normalize()
+  else RIGHT.set(1, 0, 0)
+  if (UP.lengthSq() > 1e-6) UP.normalize()
+  else UP.set(0, 0, -1)
+
+  const scale = DRAG_SCALE
+  // Screen-right => camera-right. Screen-down => opposite of camera-up.
+  const worldX = (RIGHT.x * dxScreen - UP.x * dyScreen) * scale
+  const worldZ = (RIGHT.z * dxScreen - UP.z * dyScreen) * scale
+  return { x: worldX, z: worldZ }
+}
 
 /** Orbitable canvas hosting the selected frame models. */
 export const SceneCanvas: FC<SceneCanvasProps> = ({
@@ -71,11 +108,12 @@ export const SceneCanvas: FC<SceneCanvasProps> = ({
   dragTogether,
   resetSignal,
   stlStates,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
+  onDragDelta,
 }) => {
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
+  const cameraRef = useRef<import('three').Camera | null>(null)
+  const lastPointRef = useRef({ x: 0, y: 0 })
+  const draggingRef = useRef(false)
   const models = files.filter((file) => file.kind === 'model')
 
   return (
@@ -83,14 +121,23 @@ export const SceneCanvas: FC<SceneCanvasProps> = ({
       className={dragTogether ? 'w-full h-full cursor-move' : 'w-full h-full cursor-grab active:cursor-grabbing'}
       onPointerDown={(event) => {
         if (!dragTogether || imageOverlayActive) return
-        onDragStart({ x: event.clientX, y: event.clientY })
+        draggingRef.current = true
+        lastPointRef.current = { x: event.clientX, y: event.clientY }
       }}
       onPointerMove={(event) => {
-        if (!dragTogether || imageOverlayActive) return
-        onDragMove({ x: event.clientX, y: event.clientY })
+        if (!dragTogether || imageOverlayActive || !draggingRef.current) return
+        const dx = event.clientX - lastPointRef.current.x
+        const dy = event.clientY - lastPointRef.current.y
+        lastPointRef.current = { x: event.clientX, y: event.clientY }
+        if (dx === 0 && dy === 0) return
+        onDragDelta(cameraRelativeDelta(cameraRef.current, dx, dy))
       }}
-      onPointerUp={onDragEnd}
-      onPointerLeave={onDragEnd}
+      onPointerUp={() => {
+        draggingRef.current = false
+      }}
+      onPointerLeave={() => {
+        draggingRef.current = false
+      }}
     >
       <Canvas
         camera={{
@@ -145,6 +192,7 @@ export const SceneCanvas: FC<SceneCanvasProps> = ({
           })}
         </Suspense>
 
+        <CameraBridge cameraRef={cameraRef} />
         <CameraRig resetSignal={resetSignal} controlsRef={controlsRef} />
         <OrbitControls
           ref={(instance) => {

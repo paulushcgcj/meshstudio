@@ -1,5 +1,5 @@
 import type { FC } from 'react'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { HintBar } from '../../../components/ui/HintBar'
 import { Icon } from '../../../components/ui/Icon'
 import type { Crumb } from '../../../components/ui/Breadcrumb'
@@ -8,7 +8,7 @@ import { FolderExplorerCard } from '../FolderExplorerCard'
 import { SceneCanvas } from '../SceneCanvas'
 import { CanvasErrorBoundary } from '../../../components/chrome/CanvasErrorBoundary'
 import { TransformToolsCard } from '../TransformToolsCard'
-import { DRAG_SCALE, INITIAL_ROTATION } from '../viewerConstants'
+import { INITIAL_ROTATION } from '../viewerConstants'
 import type { ProjectFile, ProjectMeta, Vec3 } from '../../../data/types'
 import { useStlModels } from '../stl/useStlModels'
 import { parseFrontmatter, deriveDocumentTitle } from '../../../lib/frontmatter'
@@ -102,9 +102,6 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
   const [metaOverride, setMetaOverride] = useState<Partial<ProjectMeta>>({})
   const viewMeta: ProjectMeta = { ...meta, ...metaOverride }
 
-  const draggingRef = useRef(false)
-  const lastPointRef = useRef({ x: 0, y: 0 })
-
   const handleSelectFile = useCallback((file: ProjectFile) => {
     // Archives and unreadable documents have nothing to preview or render, so clicking them is a
     // no-op rather than opening the image overlay with a zip inside it.
@@ -147,35 +144,20 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
     setPositions(Object.fromEntries(models.map((file) => [file.id, defaultPositionOf(file)])))
   }, [models])
 
-  const handleDragStart = useCallback((point: { x: number; y: number }) => {
-    draggingRef.current = true
-    lastPointRef.current = point
-  }, [])
-
-  const handleDragMove = useCallback(
-    (point: { x: number; y: number }) => {
-      if (!draggingRef.current) return
-      const dx = (point.x - lastPointRef.current.x) * DRAG_SCALE
-      const dz = (point.y - lastPointRef.current.y) * DRAG_SCALE
-      lastPointRef.current = point
-      if (dx === 0 && dz === 0) return
-
+  const handleDragDelta = useCallback(
+    (delta: { x: number; z: number }) => {
       setPositions((prev) => {
         const next = { ...prev }
         for (const file of models) {
           if (!selectedIds.has(file.id)) continue
           const current = next[file.id] ?? ORIGIN
-          next[file.id] = { x: current.x + dx, y: current.y, z: current.z + dz }
+          next[file.id] = { x: current.x + delta.x, y: current.y, z: current.z + delta.z }
         }
         return next
       })
     },
     [models, selectedIds],
   )
-
-  const handleDragEnd = useCallback(() => {
-    draggingRef.current = false
-  }, [])
 
   const handleLoadInfoMdFile = useCallback(async (file: File) => {
     const text = await file.text()
@@ -231,9 +213,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
             dragTogether={dragTogether}
             resetSignal={resetSignal}
             stlStates={stlStates}
-            onDragStart={handleDragStart}
-            onDragMove={handleDragMove}
-            onDragEnd={handleDragEnd}
+            onDragDelta={handleDragDelta}
           />
         </CanvasErrorBoundary>
 
