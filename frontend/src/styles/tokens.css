@@ -328,3 +328,83 @@
   --color-dark-inverse-on-surface: #2D3038;
   --color-dark-inverse-primary: #005BC0;
 }
+
+/* Dark mode: no toggle UI; follows system preference, supports explicit .dark/.light on <html>.
+ * Overrides light-namespaced vars so existing markup resolves to the specified dark palette. */
+:root.dark {
+  color-scheme: dark;
+  --color-light-primary: var(--color-dark-primary);
+  --color-light-on-primary: var(--color-dark-on-primary);
+  --color-light-primary-container: var(--color-dark-primary-container);
+  --color-light-on-primary-container: var(--color-dark-on-primary-container);
+  --color-light-secondary: var(--color-dark-secondary);
+  --color-light-on-secondary: var(--color-dark-on-secondary);
+  --color-light-secondary-container: var(--color-dark-secondary-container);
+  --color-light-on-secondary-container: var(--color-dark-on-secondary-container);
+  --color-light-tertiary: var(--color-dark-tertiary);
+  --color-light-on-tertiary: var(--color-dark-on-tertiary);
+  --color-light-tertiary-container: var(--color-dark-tertiary-container);
+  --color-light-on-tertiary-container: var(--color-dark-on-tertiary-container);
+  --color-light-error: var(--color-dark-error);
+  --color-light-on-error: var(--color-dark-on-error);
+  --color-light-error-container: var(--color-dark-error-container);
+  --color-light-on-error-container: var(--color-dark-on-error-container);
+  --color-light-background: var(--color-dark-background);
+  --color-light-on-background: var(--color-dark-on-background);
+  --color-light-surface: var(--color-dark-surface);
+  --color-light-surface-dim: var(--color-dark-surface-dim);
+  --color-light-surface-bright: var(--color-dark-surface-bright);
+  --color-light-surface-container-lowest: var(--color-dark-surface-container-lowest);
+  --color-light-surface-container-low: var(--color-dark-surface-container-low);
+  --color-light-surface-container: var(--color-dark-surface-container);
+  --color-light-surface-container-high: var(--color-dark-surface-container-high);
+  --color-light-surface-container-highest: var(--color-dark-surface-container-highest);
+  --color-light-on-surface: var(--color-dark-on-surface);
+  --color-light-surface-variant: var(--color-dark-surface-variant);
+  --color-light-on-surface-variant: var(--color-dark-on-surface-variant);
+  --color-light-outline: var(--color-dark-outline);
+  --color-light-outline-variant: var(--color-dark-outline-variant);
+  --color-light-inverse-surface: var(--color-dark-inverse-surface);
+  --color-light-inverse-on-surface: var(--color-dark-inverse-on-surface);
+  --color-light-inverse-primary: var(--color-dark-inverse-primary);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --color-light-primary: var(--color-dark-primary);
+    --color-light-on-primary: var(--color-dark-on-primary);
+    --color-light-primary-container: var(--color-dark-primary-container);
+    --color-light-on-primary-container: var(--color-dark-on-primary-container);
+    --color-light-secondary: var(--color-dark-secondary);
+    --color-light-on-secondary: var(--color-dark-on-secondary);
+    --color-light-secondary-container: var(--color-dark-secondary-container);
+    --color-light-on-secondary-container: var(--color-dark-on-secondary-container);
+    --color-light-tertiary: var(--color-dark-tertiary);
+    --color-light-on-tertiary: var(--color-dark-on-tertiary);
+    --color-light-tertiary-container: var(--color-dark-tertiary-container);
+    --color-light-on-tertiary-container: var(--color-dark-on-tertiary-container);
+    --color-light-error: var(--color-dark-error);
+    --color-light-on-error: var(--color-dark-on-error);
+    --color-light-error-container: var(--color-dark-error-container);
+    --color-light-on-error-container: var(--color-dark-on-error-container);
+    --color-light-background: var(--color-dark-background);
+    --color-light-on-background: var(--color-dark-on-background);
+    --color-light-surface: var(--color-dark-surface);
+    --color-light-surface-dim: var(--color-dark-surface-dim);
+    --color-light-surface-bright: var(--color-dark-surface-bright);
+    --color-light-surface-container-lowest: var(--color-dark-surface-container-lowest);
+    --color-light-surface-container-low: var(--color-dark-surface-container-low);
+    --color-light-surface-container: var(--color-dark-surface-container);
+    --color-light-surface-container-high: var(--color-dark-surface-container-high);
+    --color-light-surface-container-highest: var(--color-dark-surface-container-highest);
+    --color-light-on-surface: var(--color-dark-on-surface);
+    --color-light-surface-variant: var(--color-dark-surface-variant);
+    --color-light-on-surface-variant: var(--color-dark-on-surface-variant);
+    --color-light-outline: var(--color-dark-outline);
+    --color-light-outline-variant: var(--color-dark-outline-variant);
+    --color-light-inverse-surface: var(--color-dark-inverse-surface);
+    --color-light-inverse-on-surface: var(--color-dark-inverse-on-surface);
+    --color-light-inverse-primary: var(--color-dark-inverse-primary);
+  }
+}

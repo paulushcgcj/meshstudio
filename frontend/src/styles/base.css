@@ -90,13 +90,10 @@
     vertical-align: middle;
   }
 
-  /* Canvas dot grid, verbatim from source lines 155-158. #C1C6D6 is the
-   * `light-outline-variant` token; the literal is kept so this block stays a
-   * faithful copy of the source rule. It sets background-image/-size only, so it
-   * composes with the `bg-light-surface` colour utility applied to the same
-   * element rather than fighting it. */
+  /* Canvas dot grid. Uses the outline-variant token so it follows light/dark mode
+   * (light: #C1C6D6, dark: #414754) while keeping the same geometry. */
   .stitch-dot-grid {
-    background-image: radial-gradient(#C1C6D6 1.15px, transparent 1.15px);
+    background-image: radial-gradient(var(--color-light-outline-variant) 1.15px, transparent 1.15px);
     background-size: 20px 20px;
   }
 
@@ -113,7 +110,7 @@
   }
 
   .panel-scroll::-webkit-scrollbar-thumb {
-    background: #C1C6D6;
+    background: var(--color-light-outline-variant);
     border-radius: 9999px;
   }
 }
