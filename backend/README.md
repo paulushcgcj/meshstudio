@@ -72,6 +72,8 @@ as a load error rather than a silent no-op.
 | `/project/assembly` | `path` | `assembly.json` passthrough when the project declares one, else 404 `assembly_not_found` (client falls back to deriving parts from `/files`). |
 | `/project/asset` | `path`, `file` (project-relative, may contain `/`) | Raw bytes via `http.ServeContent`: `Accept-Ranges: bytes`, full `Range`/`If-Range` support, strong `ETag` (mtime+size), `Last-Modified`, conditional 304. Content types: `model/stl`, `model/3mf`, `model/gltf-binary`, `model/obj`, `application/step`, `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `text/markdown`, `text/plain`, `application/zip`, else `application/octet-stream`. `.blend` requests are answered with the cached GLB conversion (`model/gltf-binary`), not the raw file: `501 converter_unavailable` when Blender is not configured, `422 conversion_failed` when the run fails. |
 
+| `/search` | `q` (≥ 2 chars), `limit` (1-50, default 10) | `{items: [{kind: "project"\|"category", name, path, project?}], truncated}`. Breadth-first folder-name walk over the whole tree (shallow matches first), capped at 600 directory expansions / depth 8; `truncated: true` when the budget or limit cut results. Project hits carry the full `ProjectSummary`. |
+
 Errors are RFC 9457 `application/problem+json` with the contract's codes:
 `invalid_path`, `invalid_query`, `project_not_found`, `folder_not_found`,
 `asset_not_found`, `info_not_found`, `assembly_not_found`,

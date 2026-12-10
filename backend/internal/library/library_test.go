@@ -666,3 +666,34 @@ func TestFilesPageKindFilter(t *testing.T) {
 		t.Fatalf("page2 = items:%d next:%v", len(page2.Items), page2.NextCursor)
 	}
 }
+
+// TestImageDimensionsGifWebP covers the A5 probes: gif via the stdlib
+// DecodeConfig registration, webp via the hand-rolled RIFF header reader.
+func TestImageDimensionsGifWebP(t *testing.T) {
+	dir := t.TempDir()
+
+	gifPath := filepath.Join(dir, "anim.gif")
+	if err := os.WriteFile(gifPath, testtree.GIF(640, 480), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if w, h, ok := imageDimensions("gif", gifPath); !ok || w != 640 || h != 480 {
+		t.Errorf("gif = (%d,%d,%v), want (640,480,true)", w, h, ok)
+	}
+
+	webpPath := filepath.Join(dir, "still.webp")
+	if err := os.WriteFile(webpPath, testtree.WebPVP8X(1920, 1080), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if w, h, ok := imageDimensions("webp", webpPath); !ok || w != 1920 || h != 1080 {
+		t.Errorf("webp = (%d,%d,%v), want (1920,1080,true)", w, h, ok)
+	}
+
+	// Junk with a plausible extension must not report dimensions.
+	junkPath := filepath.Join(dir, "junk.webp")
+	if err := os.WriteFile(junkPath, []byte("not a riff file at all....."), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := imageDimensions("webp", junkPath); ok {
+		t.Error("junk webp reported dimensions")
+	}
+}

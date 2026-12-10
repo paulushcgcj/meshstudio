@@ -126,6 +126,31 @@ func PNG(w, h int) []byte {
 	return buf.Bytes()
 }
 
+// GIF builds a GIF header with the given logical screen size. DecodeConfig
+// reads only this header, so no frames are needed for dimension tests.
+func GIF(w, h int) []byte {
+	head := []byte("GIF89a")
+	head = append(head, byte(w), byte(w>>8), byte(h), byte(h>>8), 0, 0, 0)
+	return head
+}
+
+// WebPVP8X builds a minimal VP8X-extended WebP header declaring w×h. Like the
+// GIF helper this exists for the header-only dimension probe.
+func WebPVP8X(w, h int) []byte {
+	body := []byte{}
+	body = append(body, "VP8X"...)
+	body = append(body, 10, 0, 0, 0) // chunk size
+	body = append(body, 0)           // flags
+	body = append(body, 0, 0, 0)     // reserved
+	body = append(body, byte(w-1), byte((w-1)>>8), byte((w-1)>>16))
+	body = append(body, byte(h-1), byte((h-1)>>8), byte((h-1)>>16))
+	out := []byte("RIFF")
+	size := uint32(4 + len(body))
+	out = append(out, byte(size), byte(size>>8), byte(size>>16), byte(size>>24))
+	out = append(out, "WEBP"...)
+	return append(out, body...)
+}
+
 // InfoMD is downloaded-project frontmatter matching the surveyed shape.
 const InfoMD = `---
 type: source

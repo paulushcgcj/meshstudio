@@ -2,12 +2,15 @@ package library
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
+	_ "image/gif"  // header-only decode for gif dimensions
 	_ "image/jpeg" // header-only decode for jpg dimensions
 	_ "image/png"  // header-only decode for png dimensions
+	"io"
 	"io/fs"
 	"math"
 	"os"
@@ -103,8 +106,8 @@ func (r *Repo) FilesPage(ctx context.Context, rel, kind string, offset, limit in
 				pf.BoundingBoxMm = geo.BoundingBoxMm
 			}
 		}
-		if e.Format == "png" || e.Format == "jpg" {
-			if w, h, ok := imageDimensions(e.Abs); ok {
+		if e.Format == "png" || e.Format == "jpg" || e.Format == "gif" || e.Format == "webp" {
+			if w, h, ok := imageDimensions(e.Format, e.Abs); ok {
 				pf.WidthPx = &w
 				pf.HeightPx = &h
 			}
@@ -329,8 +332,8 @@ func (r *Repo) Files(ctx context.Context, rel, kind string) ([]ProjectFile, erro
 				pf.BoundingBoxMm = geo.BoundingBoxMm
 			}
 		}
-		if e.Format == "png" || e.Format == "jpg" {
-			if w, h, ok := imageDimensions(e.Abs); ok {
+		if e.Format == "png" || e.Format == "jpg" || e.Format == "gif" || e.Format == "webp" {
+			if w, h, ok := imageDimensions(e.Format, e.Abs); ok {
 				pf.WidthPx = &w
 				pf.HeightPx = &h
 			}
@@ -341,8 +344,12 @@ func (r *Repo) Files(ctx context.Context, rel, kind string) ([]ProjectFile, erro
 }
 
 // imageDimensions reads only the image header (image.DecodeConfig), never the
-// pixels. webp would need a third-party decoder and reports no dimensions.
-func imageDimensions(abs string) (int, int, bool) {
+// pixels. gif is registered by the image/gif import below; webp has no
+// stdlib decoder at all and gets its own RIFF header probe.
+func imageDimensions(format, abs string) (int, int, bool) {
+	if format == "webp" {
+		return webpDimensions(abs)
+	}
 	f, err := os.Open(abs)
 	if err != nil {
 		return 0, 0, false
@@ -353,6 +360,52 @@ func imageDimensions(abs string) (int, int, bool) {
 		return 0, 0, false
 	}
 	return cfg.Width, cfg.Height, true
+}
+
+// webpDimensions parses the WebP RIFF header (lossy VP8, lossless VP8L and
+// extended VP8X forms) reading at most 30 bytes. Format references: RFC-free
+// but stable since 2010 — "RIFF" size "WEBP" then the first chunk.
+func webpDimensions(abs string) (int, int, bool) {
+	f, err := os.Open(abs)
+	if err != nil {
+		return 0, 0, false
+	}
+	defer f.Close()
+
+	head := make([]byte, 30)
+	n, err := io.ReadFull(f, head)
+	if err != nil && !(errors.Is(err, io.ErrUnexpectedEOF) && n >= 16) {
+		return 0, 0, false
+	}
+	if string(head[0:4]) != "RIFF" || string(head[8:12]) != "WEBP" {
+		return 0, 0, false
+	}
+	switch string(head[12:16]) {
+	case "VP8 ": // lossy: dimensions at frame header bytes 26-29 (u16 LE, 14-bit)
+		if n < 30 {
+			return 0, 0, false
+		}
+		w := int(binary.LittleEndian.Uint16(head[26:28])) & 0x3fff
+		h := int(binary.LittleEndian.Uint16(head[28:30])) & 0x3fff
+		return w, h, true
+	case "VP8L": // lossless: 14-bit w-1/h-1 packed after the signature byte
+		if n < 25 {
+			return 0, 0, false
+		}
+		bits := binary.LittleEndian.Uint32(head[21:25])
+		w := int(bits&0x3FFF) + 1
+		h := int((bits>>14)&0x3FFF) + 1
+		return w, h, true
+	case "VP8X": // extended: 24-bit LE sizes at 24/27
+		if n < 30 {
+			return 0, 0, false
+		}
+		w := (int(head[24]) | int(head[25])<<8 | int(head[26])<<16) + 1
+		h := (int(head[27]) | int(head[28])<<8 | int(head[29])<<16) + 1
+		return w, h, true
+	default:
+		return 0, 0, false
+	}
 }
 
 // Asset opens one regular file inside a project for streaming; the caller

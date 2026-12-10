@@ -51,6 +51,7 @@ func NewRouter(repo *library.Repo, blend *convert.Converter, corsOrigin string, 
 	mux.HandleFunc("GET /api/v1/project/info", s.handleInfo)
 	mux.HandleFunc("GET /api/v1/project/assembly", s.handleAssembly)
 	mux.HandleFunc("GET /api/v1/project/asset", s.handleAsset)
+	mux.HandleFunc("GET /api/v1/search", s.handleSearch)
 	// Catch-all so every unknown /api/v1 URL still answers problem+json
 	// instead of the ServeMux's plain-text 404.
 	mux.HandleFunc("/api/v1/", s.handleUnknown)
@@ -235,6 +236,31 @@ func (s *server) handleAssembly(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = w.Write(raw)
+}
+
+// handleSearch answers library-wide folder-name matches. Shape matches the
+// files endpoint's bounded envelope (total is null: matching is a capped
+// walk, never a promise about the whole tree).
+func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
+	if err := checkParams(r, "q", "limit"); err != nil {
+		s.writeError(w, err, "", "")
+		return
+	}
+	limit := 0
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 || v > 50 {
+			s.writeError(w, invalidQueryf("limit must be an integer between 1 and 50, got %q", raw), "", "")
+			return
+		}
+		limit = v
+	}
+	res, err := s.repo.Search(r.Context(), r.URL.Query().Get("q"), limit)
+	if err != nil {
+		s.writeError(w, err, "", "")
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 // writeError maps repository failures onto the contract's problem+json

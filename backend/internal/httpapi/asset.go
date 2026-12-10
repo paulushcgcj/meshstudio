@@ -30,6 +30,8 @@ func contentType(format string) string {
 		return "image/png"
 	case "jpg":
 		return "image/jpeg"
+	case "gif":
+		return "image/gif"
 	case "webp":
 		return "image/webp"
 	case "md":

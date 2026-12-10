@@ -684,3 +684,41 @@ func TestBlendAsset(t *testing.T) {
 		}
 	})
 }
+
+func TestSearchEndpoint(t *testing.T) {
+	h, _ := newTestRouter(t, "")
+
+	rec := get(t, h, "/api/v1/search?q=kamehameha")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Items []struct {
+			Kind string `json:"kind"`
+			Path string `json:"path"`
+		} `json:"items"`
+		Truncated bool `json:"truncated"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Items) != 1 || body.Items[0].Kind != "project" || body.Items[0].Path != "/"+testtree.GokuRel {
+		t.Errorf("items = %+v, want the goku project", body.Items)
+	}
+	if body.Truncated {
+		t.Error("truncated = true, want false for a complete walk")
+	}
+
+	rec = get(t, h, "/api/v1/search?q=g")
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("short term status = %d, want 400", rec.Code)
+	}
+	rec = get(t, h, "/api/v1/search")
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("missing q status = %d, want 400", rec.Code)
+	}
+	rec = get(t, h, "/api/v1/search?q=goku&bogus=1")
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("unknown param status = %d, want 400", rec.Code)
+	}
+}
