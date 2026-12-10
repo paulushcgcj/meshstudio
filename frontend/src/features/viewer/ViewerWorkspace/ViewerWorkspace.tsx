@@ -239,7 +239,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
 
         {!activeImage && modelIssues.length > 0 ? (
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex flex-col gap-gutter-xs pointer-events-none">
-            {stlIssues.map((issue) => (
+            {modelIssues.map((issue) => (
               <div
                 key={issue.id}
                 role={issue.kind === 'error' ? 'alert' : 'status'}
