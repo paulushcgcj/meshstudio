@@ -205,6 +205,7 @@ export const ViewerWorkspace: FC<ViewerWorkspaceProps> = ({
       <main className="absolute inset-0 z-0" aria-label="3D model canvas">
         <CanvasErrorBoundary label="3D model canvas">
           <SceneCanvas
+            address={address}
             files={files}
             selectedIds={selectedIds}
             imageOverlayActive={Boolean(activeImage)}

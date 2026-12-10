@@ -1,14 +1,16 @@
 import type { FC } from 'react'
-import { Suspense, useEffect, useRef } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Canvas, useLoader, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
-import { Vector3 } from 'three'
+import { Box3, Vector3 } from 'three'
 import type { Mesh, Object3D } from 'three'
+import { ThreeMFLoader } from 'three/examples/jsm/loaders/3MFLoader.js'
 import { ProceduralFrame } from '../ProceduralFrame'
 import type { ModelLoadState } from '../stl/useStlModels'
 import { isRenderableModelFile } from '../stl/useStlModels'
 import type { ProjectFile, Vec3 } from '../../../data/types'
+import { repository } from '../../../data/repository'
 import { DEFAULT_CAMERA, DEFAULT_TARGET, DRAG_SCALE, FALLBACK_TINT } from '../viewerConstants'
 
 /**
@@ -24,6 +26,8 @@ import { DEFAULT_CAMERA, DEFAULT_TARGET, DRAG_SCALE, FALLBACK_TINT } from '../vi
  * `onDragOffset` so position survives a React render.
  */
 export interface SceneCanvasProps {
+  /** Root-relative library path; used to build per-file asset URLs. */
+  readonly address: string
   readonly files: readonly ProjectFile[]
   /** Ids currently toggled into the scene. */
   readonly selectedIds: ReadonlySet<string>
@@ -69,6 +73,54 @@ const LoadedModel: FC<{ object: Object3D; tint: number; wireframe: boolean; form
   }, [object, tint, wireframe, format])
 
   return <primitive object={object} />
+}
+
+/** Max dimension in scene units for the natively-loaded 3MF path (mirrors loadModel's target). */
+const NATIVE_MODEL_TARGET_SIZE = 2
+
+/**
+ * 3MF via R3F's useLoader — the guide-recommended path (three's ThreeMFLoader, Z-up rotated to
+ * Y-up on the primitive). Bypasses the imperative fetch/normalize pipeline to isolate
+ * "parsed but invisible" reports; scale is applied on a wrapper group because useLoader caches
+ * and shares the parsed object.
+ */
+const Native3mfModel: FC<{ url: string; wireframe: boolean }> = ({ url, wireframe }) => {
+  const object = useLoader(ThreeMFLoader, url)
+
+  const { scale, offset } = useMemo(() => {
+    object.updateMatrixWorld(true)
+    const box = new Box3().setFromObject(object)
+    const size = new Vector3()
+    box.getSize(size)
+    const maxDim = Math.max(size.x, size.y, size.z, 0.0001)
+    const s = NATIVE_MODEL_TARGET_SIZE / maxDim
+    // Centre in the model's own Z-up space, then map through the -90° X rotation
+    // (x, y, z) -> (x, z, -y) so the rotated bounds sit on the origin.
+    const center = new Vector3()
+    box.getCenter(center)
+    return { scale: s, offset: [-center.x * s, -center.z * s, center.y * s] as const }
+  }, [object])
+
+  useEffect(() => {
+    object.traverse((node) => {
+      const mesh = node as Mesh
+      if (!mesh.isMesh) return
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const material of materials) {
+        if (!material || typeof material !== 'object') continue
+        if ('wireframe' in material) (material as { wireframe: boolean }).wireframe = wireframe
+      }
+    })
+  }, [object, wireframe])
+
+  return (
+    <group scale={scale} position={[offset[0], offset[1], offset[2]]}>
+      {/* 3MF is Z-up; rotate to three's Y-up like the guide's rotation-x={-Math.PI / 2}. */}
+      <group rotation-x={-Math.PI / 2}>
+        <primitive object={object} />
+      </group>
+    </group>
+  )
 }
 
 /** Recentres the camera and orbit target when the reset signal changes. */
@@ -127,6 +179,7 @@ function cameraRelativeDelta(
 
 /** Orbitable canvas hosting the selected frame models. */
 export const SceneCanvas: FC<SceneCanvasProps> = ({
+  address,
   files,
   selectedIds,
   imageOverlayActive,
@@ -198,7 +251,15 @@ export const SceneCanvas: FC<SceneCanvasProps> = ({
                 rotation={[(rotation.x * Math.PI) / 180, (rotation.y * Math.PI) / 180, (rotation.z * Math.PI) / 180]}
               >
                 {renderableModel ? (
-                  modelState?.status === 'ready' ? (
+                  file.format === '3mf' ? (
+                    // Guide-recommended native path for 3MF (useLoader + Z-up flip); also avoids
+                    // the imperative pipeline that parsed "ready" but rendered nothing visible.
+                    modelState?.status !== 'error' ? (
+                      <Suspense fallback={null}>
+                        <Native3mfModel url={repository.assetUrl(address, file.id)} wireframe={wireframe} />
+                      </Suspense>
+                    ) : null
+                  ) : modelState?.status === 'ready' ? (
                     <LoadedModel
                       object={modelState.object}
                       tint={file.staging?.tint ?? FALLBACK_TINT}
