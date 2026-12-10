@@ -20,6 +20,7 @@ export type MeshFormat =
   | 'zip'
   | 'png'
   | 'jpg'
+  | 'gif'
   | 'webp'
   | 'md'
   | 'txt'
@@ -242,6 +243,8 @@ export function formatFromName(name: string): MeshFormat {
     case 'jpg':
     case 'jpeg':
       return 'jpg'
+    case 'gif':
+      return 'gif'
     case 'webp':
       return 'webp'
     case 'md':
@@ -255,7 +258,7 @@ export function formatFromName(name: string): MeshFormat {
 
 /** Kind from format, so a mislabelled `type` in source data cannot put an image in the 3D scene. */
 export function kindFromFormat(format: MeshFormat): FileKind {
-  if (format === 'png' || format === 'jpg' || format === 'webp') return 'image'
+  if (format === 'png' || format === 'jpg' || format === 'gif' || format === 'webp') return 'image'
   if (format === 'md' || format === 'txt') return 'document'
   // Archives are neither renderable nor viewable in the canvas; they are inventory.
   if (format === 'zip') return 'archive'

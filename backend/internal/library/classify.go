@@ -14,7 +14,7 @@ var modelExts = map[string]bool{
 	"step": true, "chitubox": true, "lys": true, "zip": true,
 }
 
-var imageExts = map[string]bool{"png": true, "jpg": true, "jpeg": true, "webp": true}
+var imageExts = map[string]bool{"png": true, "jpg": true, "jpeg": true, "gif": true, "webp": true}
 
 var docExts = map[string]bool{"md": true, "txt": true}
 
@@ -37,7 +37,7 @@ func extOf(name string) string {
 func Format(name string) string {
 	switch ext := extOf(name); ext {
 	case "stl", "3mf", "glb", "gltf", "obj", "step", "chitubox", "lys", "zip",
-		"png", "webp", "md", "txt":
+		"png", "gif", "webp", "md", "txt":
 		return ext
 	case "jpg", "jpeg":
 		return "jpg"
@@ -50,7 +50,7 @@ func Format(name string) string {
 // fixture behaviour agree: renderable is decided separately, never from kind.
 func Kind(format string) string {
 	switch format {
-	case "png", "jpg", "webp":
+	case "png", "jpg", "gif", "webp":
 		return KindImage
 	case "md", "txt":
 		return KindDocument

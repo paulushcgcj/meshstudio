@@ -286,6 +286,7 @@ describe('httpRepository', () => {
 describe('format helpers', () => {
   it.each([
     ['cover.png', 'png'],
+    ['cover.gif', 'gif'],
     ['model.stl', 'stl'],
     ['part.3mf', '3mf'],
     ['preview.glb', 'glb'],
@@ -299,6 +300,7 @@ describe('format helpers', () => {
 
   it('separates kind from container', () => {
     expect(kindFromFormat('png')).toBe('image')
+    expect(kindFromFormat('gif')).toBe('image')
     expect(kindFromFormat('md')).toBe('document')
     expect(kindFromFormat('stl')).toBe('model')
     expect(kindFromFormat('3mf')).toBe('model')
